@@ -6,8 +6,17 @@ const prisma = new PrismaClient();
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 export const PRICE_IDS: Record<string, string> = {
-  SOLO: process.env.STRIPE_SOLO_PRICE_ID!,
-  TEAM: process.env.STRIPE_TEAM_PRICE_ID!,
+  SOLO:       process.env.STRIPE_SOLO_PRICE_ID!,
+  GROWTH:     process.env.STRIPE_GROWTH_PRICE_ID!,
+  TEAM:       process.env.STRIPE_TEAM_PRICE_ID!,
+  ENTERPRISE: process.env.STRIPE_ENTERPRISE_PRICE_ID!,
+};
+
+const PRE_AUTH_PRICES: Record<string, { amount: number; name: string }> = {
+  SOLO:       { amount: 1500,  name: 'Tenly Listen' },
+  GROWTH:     { amount: 4900,  name: 'Tenly Align' },
+  TEAM:       { amount: 9900,  name: 'Tenly Culture' },
+  ENTERPRISE: { amount: 19900, name: 'Tenly Elevate' },
 };
 
 export async function createCheckoutSession({
@@ -18,7 +27,7 @@ export async function createCheckoutSession({
   cancelUrl,
 }: {
   companyId: string;
-  plan: 'SOLO' | 'TEAM';
+  plan: 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE';
   managerId: string;
   successUrl: string;
   cancelUrl: string;
@@ -106,14 +115,13 @@ export async function handleWebhook(payload: Buffer, signature: string) {
 }
 
 export async function createPreAuthCheckoutSession({
-  tier,
+  plan,
   origin,
 }: {
-  tier: 'growth' | 'team';
+  plan: 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE';
   origin: string;
 }) {
-  const unitAmount = tier === 'growth' ? 4900 : 9900; // $49 / $99 in cents
-  const productName = tier === 'growth' ? 'Tenly Growth' : 'Tenly Team';
+  const { amount, name } = PRE_AUTH_PRICES[plan];
 
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
@@ -121,8 +129,8 @@ export async function createPreAuthCheckoutSession({
       {
         price_data: {
           currency: 'usd',
-          product_data: { name: productName },
-          unit_amount: unitAmount,
+          product_data: { name },
+          unit_amount: amount,
           recurring: { interval: 'month' },
         },
         quantity: 1,
@@ -130,7 +138,7 @@ export async function createPreAuthCheckoutSession({
     ],
     success_url: `${origin}/register?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/setup-company`,
-    metadata: { tier },
+    metadata: { plan },
   });
 
   return session;
@@ -146,7 +154,7 @@ export async function getPreAuthSession(sessionId: string) {
     '';
 
   return {
-    tier: meta.tier ?? '',
+    plan: meta.plan ?? '',
     customerEmail,
     paid: session.payment_status === 'paid',
   };

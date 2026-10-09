@@ -1,17 +1,17 @@
 import api from './client';
 
-export type PreAuthTier = 'growth' | 'team';
+export type PreAuthPlan = 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE';
 
 export interface PreAuthSession {
-  tier: string;
+  plan: string;
   customerEmail: string;
   paid: boolean;
 }
 
 export async function createPreAuthCheckoutSession(
-  tier: PreAuthTier
+  plan: PreAuthPlan
 ): Promise<{ url: string }> {
-  const res = await api.post('/stripe/create-checkout-session', { tier });
+  const res = await api.post('/stripe/create-checkout-session', { plan });
   return res.data;
 }
 

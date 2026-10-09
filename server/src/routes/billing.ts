@@ -5,13 +5,10 @@ import { handleWebhook } from '../services/stripeService.js';
 
 const router = Router();
 
-// Plan status — any authenticated user
 router.get('/plan', requireAuth, getPlanStatus);
 
-// Create Stripe checkout session
-router.post('/checkout', requireAuth, requireRole('manager'), createCheckout);
+router.post('/checkout', requireAuth, requireRole('manager', 'creator'), createCheckout);
 
-// Stripe webhook — raw body required (registered before express.json())
 router.post(
   '/webhook',
   async (req: Request, res: Response) => {

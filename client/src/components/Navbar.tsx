@@ -6,17 +6,12 @@ import { getPlanStatus } from '../api/billing';
 import PlanModal from './PlanModal';
 
 const PLAN_BADGE: Record<string, { label: string; color: string; bg: string }> = {
-  FREE:       { label: 'Free',       color: 'rgba(180,180,255,0.5)',  bg: 'rgba(180,180,255,0.08)' },
-  SOLO:       { label: 'Solo',       color: '#A78BFA',                bg: 'rgba(124,111,247,0.12)' },
-  TEAM:       { label: 'Team',       color: '#F59E0B',                bg: 'rgba(245,158,11,0.1)'   },
-  COMPANY:    { label: 'Company',    color: '#22C55E',                bg: 'rgba(34,197,94,0.1)'    },
-  ENTERPRISE: { label: 'Enterprise', color: '#E879F9',                bg: 'rgba(232,121,249,0.1)'  },
-};
-
-// Maps DB tier values to creator-signup pricing labels
-const TIER_LABEL: Record<string, string> = {
-  team:       'Growth',
-  enterprise: 'Team',
+  FREE:            { label: 'Connect',   color: 'rgba(180,180,255,0.5)',  bg: 'rgba(180,180,255,0.08)' },
+  SOLO:            { label: 'Listen',    color: '#A78BFA',                bg: 'rgba(124,111,247,0.12)' },
+  GROWTH:          { label: 'Align',     color: '#F59E0B',                bg: 'rgba(245,158,11,0.1)'   },
+  TEAM:            { label: 'Culture',   color: '#22C55E',                bg: 'rgba(34,197,94,0.1)'    },
+  ENTERPRISE:      { label: 'Elevate',   color: '#E879F9',                bg: 'rgba(232,121,249,0.1)'  },
+  ENTERPRISE_PLUS: { label: 'Architect', color: '#F97316',                bg: 'rgba(249,115,22,0.1)'   },
 };
 
 export default function Navbar() {
@@ -40,9 +35,8 @@ export default function Navbar() {
   const isManager = user?.role === 'manager';
   const isCreator = user?.role === 'creator';
   const plan = planStatus?.plan ?? 'FREE';
-  const tier = planStatus?.tier;
   const badge = PLAN_BADGE[plan] ?? PLAN_BADGE.FREE;
-  const badgeLabel = (tier && TIER_LABEL[tier]) ? TIER_LABEL[tier] : badge.label;
+  const badgeLabel = badge.label;
 
   const navLinks = (isManager || isCreator) ? [
     { to: '/dashboard', label: 'Dashboard' },

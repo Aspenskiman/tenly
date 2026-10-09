@@ -1,10 +1,9 @@
 import { Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AuthRequest } from '../types/index.js';
+import { MEMBER_LIMITS } from '../lib/plans.js';
 
 const prisma = new PrismaClient();
-
-const FREE_MEMBER_LIMIT = 4;
 
 export async function addMember(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -20,16 +19,19 @@ export async function addMember(req: AuthRequest, res: Response): Promise<void> 
       return;
     }
 
-    // Enforce Free tier member limit
-    if (team.company.plan === 'FREE') {
+    const limit = MEMBER_LIMITS[team.company.plan];
+    if (limit !== null) {
       const activeCount = await prisma.teamMember.count({
-        where: { team_id: teamId, archived_at: null },
+        where: {
+          team: { company_id: team.company.id },
+          archived_at: null,
+        },
       });
-      if (activeCount >= FREE_MEMBER_LIMIT) {
+      if (activeCount >= limit) {
         res.status(403).json({
           error: 'UPGRADE_REQUIRED',
-          message: `Free plan is limited to ${FREE_MEMBER_LIMIT} team members. Upgrade to add more.`,
-          limit: FREE_MEMBER_LIMIT,
+          message: `Your plan supports up to ${limit} members. Upgrade to add more.`,
+          limit,
           current: activeCount,
         });
         return;

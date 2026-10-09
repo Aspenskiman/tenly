@@ -16,16 +16,19 @@ enum Role {
 enum Plan {
   FREE
   SOLO
+  GROWTH
   TEAM
-  COMPANY
   ENTERPRISE
+  ENTERPRISE_PLUS
 }
 
 enum Tier {
   free
   solo
+  growth
   team
   enterprise
+  enterprise_plus
 }
 
 model Company {

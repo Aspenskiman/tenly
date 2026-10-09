@@ -1,37 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { theme } from '../lib/theme';
-import { createPreAuthCheckoutSession, PreAuthTier } from '../api/stripe';
+import { createPreAuthCheckoutSession, PreAuthPlan } from '../api/stripe';
+import { PAID_TIERS, TIERS } from '../lib/plans';
 
-const TIERS: {
-  id: PreAuthTier;
-  name: string;
-  price: string;
-  priceNote: string;
-  limit: string;
-  features: string[];
-}[] = [
-  {
-    id: 'growth',
-    name: 'Growth',
-    price: '$49',
-    priceNote: '/month',
-    limit: 'Up to 75 members',
-    features: ['Unlimited teams', 'Unlimited leaders', 'Weekly digest email', 'Score history & trends'],
-  },
-  {
-    id: 'team',
-    name: 'Team',
-    price: '$99',
-    priceNote: '/month',
-    limit: 'Up to 150 members',
-    features: ['Unlimited teams', 'Unlimited leaders', 'Executive dashboard', 'Company-wide analytics'],
-  },
-];
+const architectTier = TIERS.find(t => t.plan === 'ENTERPRISE_PLUS')!;
 
 export default function SetupCompany() {
   const navigate = useNavigate();
-  const [selectedTier, setSelectedTier] = useState<PreAuthTier>('growth');
+  const [selectedPlan, setSelectedPlan] = useState<PreAuthPlan>('GROWTH');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -39,7 +16,7 @@ export default function SetupCompany() {
     setError('');
     setLoading(true);
     try {
-      const { url } = await createPreAuthCheckoutSession(selectedTier);
+      const { url } = await createPreAuthCheckoutSession(selectedPlan);
       window.location.href = url;
     } catch {
       setError('Failed to start checkout. Please try again.');
@@ -50,7 +27,7 @@ export default function SetupCompany() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-12" style={{ background: theme.bg }}>
       <div className="w-full max-w-lg">
-        {/* Header */}
+
         <div className="text-center mb-8">
           <button
             onClick={() => navigate('/login')}
@@ -63,43 +40,65 @@ export default function SetupCompany() {
           <p className="text-sm" style={{ color: theme.textMid }}>Choose a plan to get started.</p>
         </div>
 
-        {/* Tier cards */}
-        <div className="grid grid-cols-2 gap-3 mb-6">
-          {TIERS.map(tier => {
-            const selected = selectedTier === tier.id;
+        <div className="space-y-2 mb-6">
+          {PAID_TIERS.map(tier => {
+            const selected = selectedPlan === tier.plan;
             return (
               <button
-                key={tier.id}
-                onClick={() => setSelectedTier(tier.id)}
-                className="text-left rounded-2xl p-5 transition-all"
+                key={tier.plan}
+                onClick={() => setSelectedPlan(tier.plan as PreAuthPlan)}
+                className="w-full text-left rounded-2xl p-4 transition-all"
                 style={{
                   backgroundColor: theme.surface,
                   border: `2px solid ${selected ? theme.accent : theme.border}`,
                   boxShadow: selected ? `0 0 20px ${theme.accent}30` : 'none',
                 }}
               >
-                <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: selected ? theme.accentLt : theme.textMute }}>
-                  {tier.name}
-                </p>
-                <div className="flex items-baseline gap-0.5 mb-1">
-                  <span className="text-3xl font-black text-white">{tier.price}</span>
-                  <span className="text-sm" style={{ color: theme.textMid }}>{tier.priceNote}</span>
+                <div className="flex items-center justify-between mb-1">
+                  <p className="text-xs font-bold uppercase tracking-widest"
+                     style={{ color: selected ? theme.accentLt : theme.textMute }}>
+                    {tier.customerName}
+                  </p>
+                  <div className="flex items-baseline gap-0.5">
+                    <span className="text-xl font-black text-white">{tier.priceDisplay}</span>
+                    <span className="text-xs" style={{ color: theme.textMid }}>{tier.priceNote}</span>
+                  </div>
                 </div>
-                <p className="text-xs mb-3" style={{ color: theme.textMute }}>{tier.limit}</p>
-                <ul className="space-y-1">
+                <p className="text-xs mb-2" style={{ color: theme.textMute }}>
+                  Up to {tier.memberLimit} members
+                </p>
+                <div className="flex flex-wrap gap-x-3">
                   {tier.features.map(f => (
-                    <li key={f} className="text-xs flex items-start gap-1.5" style={{ color: theme.textMid }}>
-                      <span style={{ color: theme.accent }}>✓</span> {f}
-                    </li>
+                    <span key={f} className="text-xs" style={{ color: theme.textMid }}>
+                      ✓ {f}
+                    </span>
                   ))}
-                </ul>
+                </div>
               </button>
             );
           })}
+
+          <a
+            href="mailto:hello@tenly.app?subject=Architect%20plan%20inquiry"
+            className="w-full text-left rounded-2xl p-4 flex items-center justify-between transition-all block"
+            style={{ backgroundColor: theme.surface, border: `2px solid ${theme.border}` }}
+          >
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest mb-0.5"
+                 style={{ color: theme.textMute }}>
+                {architectTier.customerName}
+              </p>
+              <p className="text-xs" style={{ color: theme.textMute }}>500+ members · Custom contract</p>
+            </div>
+            <span className="text-xs font-semibold" style={{ color: theme.accentLt }}>
+              Contact us →
+            </span>
+          </a>
         </div>
 
         {error && (
-          <p className="text-sm px-3 py-2 rounded-xl mb-3" style={{ color: '#EF4444', backgroundColor: theme.card, border: `1px solid rgba(239,68,68,0.2)` }}>
+          <p className="text-sm px-3 py-2 rounded-xl mb-3"
+             style={{ color: '#EF4444', backgroundColor: theme.card, border: `1px solid rgba(239,68,68,0.2)` }}>
             {error}
           </p>
         )}

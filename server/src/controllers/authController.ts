@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { PrismaClient, Tier, Plan } from '@prisma/client';
 import { stripe } from '../services/stripeService.js';
 import { AuthPayload, AuthRequest } from '../types/index.js';
+import { PLAN_TO_TIER } from '../lib/plans.js';
 
 const prisma = new PrismaClient();
 
@@ -63,10 +64,11 @@ function clearTokenCookies(res: Response) {
   res.clearCookie('refresh_token', { path: '/api/auth/refresh' });
 }
 
-function mapStripeTierToDb(metaTier: string): { tier: Tier; plan: Plan } {
-  if (metaTier === 'growth') return { tier: Tier.team, plan: Plan.TEAM };
-  if (metaTier === 'team') return { tier: Tier.enterprise, plan: Plan.ENTERPRISE };
-  return { tier: Tier.free, plan: Plan.FREE };
+function mapPlanToDb(metaPlan: string): { tier: Tier; plan: Plan } {
+  const validPlans: Plan[] = [Plan.SOLO, Plan.GROWTH, Plan.TEAM, Plan.ENTERPRISE];
+  const p = validPlans.find(v => v === metaPlan);
+  if (!p) return { tier: Tier.free, plan: Plan.FREE };
+  return { tier: PLAN_TO_TIER[p] as Tier, plan: p };
 }
 
 export async function registerCreator(req: Request, res: Response): Promise<void> {
@@ -79,8 +81,8 @@ export async function registerCreator(req: Request, res: Response): Promise<void
       return;
     }
 
-    const metaTier = session.metadata?.tier ?? '';
-    const { tier, plan } = mapStripeTierToDb(metaTier);
+    const metaPlan = session.metadata?.plan ?? '';
+    const { tier, plan } = mapPlanToDb(metaPlan);
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
