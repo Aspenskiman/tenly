@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getPlanStatus, createCheckoutSession, PaidPlan } from '../api/billing';
-import { TIERS, PLAN_COLORS, type PlanKey } from '../lib/plans';
+import { TIERS, PLAN_COLORS, LAUNCH_PLAN_KEYS, LARGEST_SELF_SERVE_LIMIT, CONTACT_EMAIL, type PlanKey } from '../lib/plans';
 
 const APP_VERSION = '1.0.3';
 
@@ -18,7 +18,9 @@ export default function PlanModal({ onClose }: Props) {
   });
 
   const currentPlan = (planStatus?.plan ?? 'FREE') as PlanKey;
-  const currentIdx = TIERS.findIndex(t => t.plan === currentPlan);
+  // Show the plans on sale, plus the company's own plan if it is not one of them.
+  const visibleTiers = TIERS.filter(t => LAUNCH_PLAN_KEYS.includes(t.plan) || t.plan === currentPlan);
+  const currentIdx = visibleTiers.findIndex(t => t.plan === currentPlan);
 
   async function handleUpgrade(plan: PaidPlan) {
     setLoading(plan);
@@ -52,11 +54,10 @@ export default function PlanModal({ onClose }: Props) {
           </div>
 
           <div className="space-y-2">
-            {TIERS.map((tier, idx) => {
+            {visibleTiers.map((tier, idx) => {
               const colors = PLAN_COLORS[tier.plan];
               const isCurrent = tier.plan === currentPlan;
-              const isUpgrade = idx > currentIdx && tier.plan !== 'ENTERPRISE_PLUS';
-              const isArchitect = tier.plan === 'ENTERPRISE_PLUS';
+              const isUpgrade = idx > currentIdx && (tier.plan === 'SOLO' || tier.plan === 'GROWTH');
 
               return (
                 <div
@@ -105,19 +106,23 @@ export default function PlanModal({ onClose }: Props) {
                       {loading === tier.plan ? 'Redirecting…' : `Upgrade to ${tier.customerName}`}
                     </button>
                   )}
-
-                  {isArchitect && (
-                    <a
-                      href="mailto:hello@tenly.app?subject=Architect%20plan%20inquiry"
-                      className="block w-full py-2 text-sm font-bold rounded-xl text-center transition"
-                      style={{ border: `1px solid ${colors.border}`, color: colors.color }}
-                    >
-                      Contact us →
-                    </a>
-                  )}
                 </div>
               );
             })}
+
+            <a
+              href={`mailto:${CONTACT_EMAIL}?subject=Tenly%20for%20a%20larger%20team`}
+              className="flex items-center justify-between rounded-xl p-4 transition"
+              style={{ border: '1px solid rgba(124,111,247,0.1)' }}
+            >
+              <div className="space-y-0.5">
+                <span className="text-sm font-bold text-white">Larger teams</span>
+                <p className="text-xs text-[rgba(180,180,255,0.4)]">
+                  More than {LARGEST_SELF_SERVE_LIMIT} members
+                </p>
+              </div>
+              <span className="text-sm font-bold text-[#A78BFA]">Talk to us →</span>
+            </a>
           </div>
 
           <p className="text-xs text-center text-[rgba(180,180,255,0.2)]">

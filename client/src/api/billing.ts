@@ -2,7 +2,7 @@ import api from './client';
 
 export type Plan = 'FREE' | 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE' | 'ENTERPRISE_PLUS';
 export type Tier = 'free' | 'solo' | 'growth' | 'team' | 'enterprise' | 'enterprise_plus';
-export type PaidPlan = 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE';
+export type PaidPlan = 'SOLO' | 'GROWTH';
 
 export interface PlanStatus {
   plan: Plan;

@@ -2,9 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { theme } from '../lib/theme';
 import { createPreAuthCheckoutSession, PreAuthPlan } from '../api/stripe';
-import { PAID_TIERS, TIERS } from '../lib/plans';
-
-const architectTier = TIERS.find(t => t.plan === 'ENTERPRISE_PLUS')!;
+import { PAID_TIERS, CONTACT_EMAIL, LARGEST_SELF_SERVE_LIMIT } from '../lib/plans';
 
 export default function SetupCompany() {
   const navigate = useNavigate();
@@ -79,19 +77,19 @@ export default function SetupCompany() {
           })}
 
           <a
-            href="mailto:hello@tenly.app?subject=Architect%20plan%20inquiry"
+            href={`mailto:${CONTACT_EMAIL}?subject=Tenly%20for%20a%20larger%20team`}
             className="w-full text-left rounded-2xl p-4 flex items-center justify-between transition-all block"
             style={{ backgroundColor: theme.surface, border: `2px solid ${theme.border}` }}
           >
             <div>
               <p className="text-xs font-bold uppercase tracking-widest mb-0.5"
                  style={{ color: theme.textMute }}>
-                {architectTier.customerName}
+                Larger teams
               </p>
-              <p className="text-xs" style={{ color: theme.textMute }}>500+ members · Custom contract</p>
+              <p className="text-xs" style={{ color: theme.textMute }}>More than {LARGEST_SELF_SERVE_LIMIT} members</p>
             </div>
             <span className="text-xs font-semibold" style={{ color: theme.accentLt }}>
-              Contact us →
+              Talk to us →
             </span>
           </a>
         </div>

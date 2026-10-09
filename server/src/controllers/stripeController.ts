@@ -68,7 +68,10 @@ export async function handlePreAuthWebhook(req: Request, res: Response): Promise
     event = stripe.webhooks.constructEvent(
       req.body as Buffer,
       sig,
-      process.env.STRIPE_WEBHOOK_SECRET!
+      // Stripe issues one signing secret per endpoint. This endpoint is optional
+      // now that registration stores the Stripe IDs itself; if it is registered
+      // in Stripe, give it its own secret.
+      (process.env.STRIPE_PREAUTH_WEBHOOK_SECRET ?? process.env.STRIPE_WEBHOOK_SECRET)!
     );
   } catch (err: any) {
     console.error('[Stripe pre-auth webhook] Signature verification failed:', err.message);

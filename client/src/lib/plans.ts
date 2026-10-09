@@ -1,5 +1,11 @@
 export type PlanKey = 'FREE' | 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE' | 'ENTERPRISE_PLUS';
-export type PaidPlanKey = 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE';
+// Launch offering: Connect (free), Listen and Align. Culture, Elevate and
+// Architect stay defined below but are not shown or sold. To switch one on,
+// add it here and to PAID_PLAN_KEYS in server/src/lib/plans.ts.
+export type PaidPlanKey = 'SOLO' | 'GROWTH';
+export const LAUNCH_PLAN_KEYS: readonly PlanKey[] = ['FREE', 'SOLO', 'GROWTH'];
+export const LARGEST_SELF_SERVE_LIMIT = 75;
+export const CONTACT_EMAIL = 'hello@tenly.app';
 
 export interface TierConfig {
   plan: PlanKey;
@@ -63,7 +69,7 @@ export const TIERS: readonly TierConfig[] = [
 
 export const PAID_TIERS = TIERS.filter(
   (t): t is TierConfig & { plan: PaidPlanKey } =>
-    t.plan !== 'FREE' && t.plan !== 'ENTERPRISE_PLUS'
+    t.plan === 'SOLO' || t.plan === 'GROWTH'
 );
 
 export const PLAN_COLORS: Record<PlanKey, { color: string; bg: string; border: string }> = {

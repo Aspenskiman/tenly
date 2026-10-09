@@ -84,6 +84,23 @@ export async function registerCreator(req: Request, res: Response): Promise<void
     const metaPlan = session.metadata?.plan ?? '';
     const { tier, plan } = mapPlanToDb(metaPlan);
 
+    const stripeCustomerId =
+      typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null;
+    const stripeSubscriptionId =
+      typeof session.subscription === 'string' ? session.subscription : session.subscription?.id ?? null;
+
+    // One payment creates one company. Without this check the same
+    // session_id could be replayed to register more paid companies.
+    if (stripeSubscriptionId) {
+      const alreadyUsed = await prisma.company.findFirst({
+        where: { stripe_subscription_id: stripeSubscriptionId },
+      });
+      if (alreadyUsed) {
+        res.status(409).json({ error: 'This payment has already been used to create an account' });
+        return;
+      }
+    }
+
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       res.status(409).json({ error: 'Email already registered' });
@@ -94,7 +111,13 @@ export async function registerCreator(req: Request, res: Response): Promise<void
 
     const { company, user, team } = await prisma.$transaction(async (tx) => {
       const company = await tx.company.create({
-        data: { name: companyName, tier, plan },
+        data: {
+          name: companyName,
+          tier,
+          plan,
+          stripe_customer_id: stripeCustomerId,
+          stripe_subscription_id: stripeSubscriptionId,
+        },
       });
 
       const user = await tx.user.create({
@@ -117,6 +140,18 @@ export async function registerCreator(req: Request, res: Response): Promise<void
 
       return { company, user, team };
     });
+
+    // Tag the subscription with the company so later webhook events
+    // (plan change, cancellation) can find it.
+    if (stripeSubscriptionId) {
+      try {
+        await stripe.subscriptions.update(stripeSubscriptionId, {
+          metadata: { companyId: company.id, plan },
+        });
+      } catch (err) {
+        console.error('[registerCreator] Could not tag subscription with companyId:', err);
+      }
+    }
 
     const payload: AuthPayload = {
       userId: user.id,

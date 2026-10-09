@@ -1,6 +1,6 @@
 import api from './client';
 
-export type PreAuthPlan = 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE';
+export type PreAuthPlan = 'SOLO' | 'GROWTH';
 
 export interface PreAuthSession {
   plan: string;

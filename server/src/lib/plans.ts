@@ -16,5 +16,8 @@ export const PLAN_TO_TIER: Record<string, string> = {
   ENTERPRISE_PLUS:  'enterprise_plus',
 };
 
-export const PAID_PLAN_KEYS = ['SOLO', 'GROWTH', 'TEAM', 'ENTERPRISE'] as const;
+// Launch offering: only Listen (SOLO) and Align (GROWTH) are sold.
+// TEAM and ENTERPRISE stay in the enum and the limits table so they can be
+// switched on later by adding them here and in client/src/lib/plans.ts.
+export const PAID_PLAN_KEYS = ['SOLO', 'GROWTH'] as const;
 export type PaidPlanKey = typeof PAID_PLAN_KEYS[number];

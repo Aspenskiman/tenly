@@ -18,6 +18,7 @@ enum Plan {
   SOLO
   GROWTH
   TEAM
+  COMPANY // legacy, unused. Kept so `prisma db push` never has to drop an enum value.
   ENTERPRISE
   ENTERPRISE_PLUS
 }

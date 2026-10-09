@@ -1,22 +1,21 @@
 import Stripe from 'stripe';
 import { PrismaClient, Plan } from '@prisma/client';
+import type { PaidPlanKey } from '../lib/plans.js';
 
 const prisma = new PrismaClient();
 
 export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
-export const PRICE_IDS: Record<string, string> = {
-  SOLO:       process.env.STRIPE_SOLO_PRICE_ID!,
-  GROWTH:     process.env.STRIPE_GROWTH_PRICE_ID!,
-  TEAM:       process.env.STRIPE_TEAM_PRICE_ID!,
-  ENTERPRISE: process.env.STRIPE_ENTERPRISE_PRICE_ID!,
+// One Stripe price per plan sold at launch. Both checkout flows use these.
+export const PRICE_IDS: Record<PaidPlanKey, string | undefined> = {
+  SOLO:   process.env.STRIPE_SOLO_PRICE_ID,
+  GROWTH: process.env.STRIPE_GROWTH_PRICE_ID,
 };
 
-const PRE_AUTH_PRICES: Record<string, { amount: number; name: string }> = {
-  SOLO:       { amount: 1500,  name: 'Tenly Listen' },
-  GROWTH:     { amount: 4900,  name: 'Tenly Align' },
-  TEAM:       { amount: 9900,  name: 'Tenly Culture' },
-  ENTERPRISE: { amount: 19900, name: 'Tenly Elevate' },
+// Fallback for the sign-up flow when a price ID is not configured (local dev).
+const PRE_AUTH_PRICES: Record<PaidPlanKey, { amount: number; name: string }> = {
+  SOLO:   { amount: 1500, name: 'Tenly Listen' },
+  GROWTH: { amount: 4900, name: 'Tenly Align' },
 };
 
 export async function createCheckoutSession({
@@ -27,7 +26,7 @@ export async function createCheckoutSession({
   cancelUrl,
 }: {
   companyId: string;
-  plan: 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE';
+  plan: PaidPlanKey;
   managerId: string;
   successUrl: string;
   cancelUrl: string;
@@ -86,28 +85,51 @@ export async function handleWebhook(payload: Buffer, signature: string) {
     const plan = metadata.plan as Plan | undefined;
 
     if (companyId && plan && Object.values(Plan).includes(plan)) {
-      const subscriptionId: string =
-        event.type === 'checkout.session.completed'
-          ? String(obj.subscription)
-          : String(obj.id);
+      const isCheckout = event.type === 'checkout.session.completed';
+      const subscriptionId: string = isCheckout ? String(obj.subscription) : String(obj.id);
 
-      await prisma.company.update({
-        where: { id: companyId },
-        data: { plan, stripe_subscription_id: subscriptionId },
-      });
-      console.log(`[Stripe] Company ${companyId} upgraded to ${plan}`);
+      const company = await prisma.company.findUnique({ where: { id: companyId } });
+      const previousSubId = company?.stripe_subscription_id ?? null;
+
+      // An update event for a subscription the company has already moved off
+      // must not overwrite the current one.
+      const isStale = !isCheckout && previousSubId !== null && previousSubId !== subscriptionId;
+
+      if (company && !isStale) {
+        await prisma.company.update({
+          where: { id: companyId },
+          data: { plan, stripe_subscription_id: subscriptionId },
+        });
+        console.log(`[Stripe] Company ${companyId} set to ${plan}`);
+
+        // A plan change goes through a new checkout, which creates a second
+        // subscription. Cancel the old one so the customer is not billed twice.
+        if (isCheckout && previousSubId && previousSubId !== subscriptionId) {
+          try {
+            await stripe.subscriptions.cancel(previousSubId, { prorate: true });
+            console.log(`[Stripe] Cancelled previous subscription ${previousSubId}`);
+          } catch (err) {
+            console.error(`[Stripe] Could not cancel previous subscription ${previousSubId}:`, err);
+          }
+        }
+      }
     }
   }
 
   if (event.type === 'customer.subscription.deleted') {
     const sub = event.data.object as Record<string, any>;
-    const companyId: string | undefined = (sub.metadata as Record<string, string>)?.companyId;
-    if (companyId) {
+    const metaCompanyId: string | undefined = (sub.metadata as Record<string, string>)?.companyId;
+    const company = metaCompanyId
+      ? await prisma.company.findUnique({ where: { id: metaCompanyId } })
+      : await prisma.company.findFirst({ where: { stripe_subscription_id: String(sub.id) } });
+
+    // Only downgrade when the cancelled subscription is the company's current one.
+    if (company && (!company.stripe_subscription_id || company.stripe_subscription_id === String(sub.id))) {
       await prisma.company.update({
-        where: { id: companyId },
-        data: { plan: Plan.FREE, stripe_subscription_id: null },
+        where: { id: company.id },
+        data: { plan: Plan.FREE, tier: 'free', stripe_subscription_id: null },
       });
-      console.log(`[Stripe] Company ${companyId} downgraded to FREE`);
+      console.log(`[Stripe] Company ${company.id} downgraded to FREE`);
     }
   }
 
@@ -118,27 +140,31 @@ export async function createPreAuthCheckoutSession({
   plan,
   origin,
 }: {
-  plan: 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE';
+  plan: PaidPlanKey;
   origin: string;
 }) {
+  const priceId = PRICE_IDS[plan];
   const { amount, name } = PRE_AUTH_PRICES[plan];
 
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     line_items: [
-      {
-        price_data: {
-          currency: 'usd',
-          product_data: { name },
-          unit_amount: amount,
-          recurring: { interval: 'month' },
-        },
-        quantity: 1,
-      },
+      priceId
+        ? { price: priceId, quantity: 1 }
+        : {
+            price_data: {
+              currency: 'usd',
+              product_data: { name },
+              unit_amount: amount,
+              recurring: { interval: 'month' },
+            },
+            quantity: 1,
+          },
     ],
     success_url: `${origin}/register?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/setup-company`,
     metadata: { plan },
+    subscription_data: { metadata: { plan } },
   });
 
   return session;
