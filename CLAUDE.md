@@ -146,8 +146,8 @@ The `creator` role is created via the pre-auth Stripe flow (`/setup-company` →
 PlanModal / UpgradeModal → `POST /api/billing/checkout` → Stripe checkout → `/billing/success?session_id=...`
 
 Webhooks:
-- `/api/billing/webhook` — updates `Company.plan` on subscription events (post-auth)
-- `/api/stripe/webhook` — hydrates user Stripe fields on pre-auth checkout completion
+- `/api/billing/webhook` — the one endpoint to register in Stripe. Updates `Company.plan` on checkout and subscription events for both flows, and downgrades to FREE on cancellation.
+- `/api/stripe/webhook` — optional. Hydrates user Stripe fields on pre-auth checkout completion. Registration already stores the Stripe IDs on the company.
 
 Both webhook routes require raw body (configured before `express.json()` in `index.ts`).
 
@@ -160,7 +160,7 @@ Both webhook routes require raw body (configured before `express.json()` in `ind
 | `server/.env` | Local dev secrets — JWT, DB, Stripe, SMTP |
 | `server/prisma/schema.prisma` | Source of truth for DB schema and enums |
 | `server/src/services/stripeService.ts` | Stripe client, PRICE_IDS map, all Stripe helpers |
-| `server/src/controllers/billingController.ts` | Member limit enforcement (currently broken — see BRIEFS) |
+| `server/src/controllers/billingController.ts` | Plan status and upgrade checkout |
 | `server/src/controllers/authController.ts` | `mapStripeTierToDb` maps Stripe session tier → DB plan |
 | `client/src/lib/theme.ts` | All design tokens (colors, spacing) — never hardcode colors |
 | `client/src/api/client.ts` | Axios base instance with auth interceptors |
@@ -253,12 +253,11 @@ Live URLs:
 
 ---
 
-## Known Issues / Active Work
+## Current State / Active Work
 
-See `BRIEFS/TENLY_STATUS.md` for the current project state.
+**Read `BRIEFS/TENLY_STATUS.md` before doing anything.** It is the source of truth for what is built, what is on which branch, and what blocks launch. Update it at the end of every working session, in the same commit as the work.
 
-Active implementation plan: `docs/superpowers/plans/2026-05-16-pricing-tier-reconciliation.md`
-This plan reconciles Plan enum values, customer-facing names, prices, and member limits across the full stack. It is not yet implemented.
+The pricing reconciliation plan (`docs/superpowers/plans/2026-05-16-pricing-tier-reconciliation.md`) is implemented on `feat/launch-pricing`. It is kept for reference only.
 
 ---
 
