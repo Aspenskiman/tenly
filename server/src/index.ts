@@ -1,10 +1,12 @@
 import 'dotenv/config';
 import { initSentry, captureException, flushSentry } from './lib/sentry.js';
+import { assertBillingConfig } from './lib/config.js';
 import { createApp } from './app.js';
 import { prisma } from './lib/prisma.js';
 import { startScheduler } from './services/schedulerService.js';
 
 initSentry();
+assertBillingConfig();
 
 const PORT = process.env.PORT ?? 3000;
 const app = createApp();

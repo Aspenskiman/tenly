@@ -23,21 +23,20 @@ Prompt 1 (audit) and prompt 2 (harden + free-start launch) are done up to the po
 ## What's next (in order)
 
 1. **Owner:** confirm Render + Vercel deploy from `main`; confirm Render tier (free tier cold starts will break Stripe webhooks in prompt 3).
-2. **Owner:** set env on Render: `CORS_ORIGINS=https://app.tenly.us` (plus the Vercel URL until DNS moves), `CLIENT_URL`, `BILLING_ENABLED=false`, `SENTRY_DSN` (optional), a **valid** `STRIPE_SECRET_KEY` (server refuses to boot without one; test key is fine while billing is off). Vercel: `VITE_API_URL`, `VITE_BILLING_ENABLED=false`, `VITE_SENTRY_DSN` (optional).
+2. **Owner:** Render env: `CORS_ORIGINS=https://tenly-five.vercel.app`, `CLIENT_URL=https://tenly-five.vercel.app`, `BILLING_ENABLED=false`, `SENTRY_DSN` optional. **No Stripe key** (optional while billing is off; server refuses to boot only if BILLING_ENABLED=true without one). Vercel: `VITE_API_URL=https://tenly.onrender.com`, `VITE_BILLING_ENABLED=false`.
 3. Merge `feat/launch-pricing` → `main` (dry merge is conflict-free), push, watch the Render pre-deploy (`migrate deploy`) and first boot.
 4. Run `scripts/backfill-licenses.ts` against prod (dry run, then `CONFIRM=yes`) with `FOUNDER_EMAILS=demo@tenly.app,bcrimmel@sdzwa.org` — **after owner OK**. Open question below on `bcrimmel10@gmail.com`.
 5. Post-deploy smoke test (in the prompt-2 delivery message).
-6. Give me a valid Stripe key (test and, when ready, live) → run `scripts/stripe-orphan-sessions.ts` → owner refunds by hand.
+6. Stripe: owner checks the Stripe dashboard for paid sessions without accounts (orphan script dropped).
 7. Prompt 3: billing (License ↔ Stripe, team codes, CompanyTeamLink, company logins, webhook idempotency, remove pre-auth flow).
 
 ## Marketing site (www.tenly.us)
-- Netlify static site, manual drag-and-drop, was not in the repo. Downloaded 2026-11-11 into `marketing-site/` (index.html + 7 PNGs) and fixed: locked pricing, "leader", no zone labels, no "anonymized", names-never-shared promise, testimonials removed (unconfirmed quotes; restorable from git history of the first `marketing-site/` commit), all 4 CTAs → `https://tenly-five.vercel.app/register`. Old `marketing/` folder deleted (superseded).
+- Netlify static site, manual drag-and-drop, was not in the repo. Downloaded 2026-11-11 into `marketing-site/` (index.html + 7 PNGs) and fixed: locked pricing, "leader", no zone labels, no "anonymized", names-never-shared promise, testimonials confirmed real and kept verbatim (job titles untouched; section label says leaders), all 4 CTAs → `https://tenly-five.vercel.app/register`. Old `marketing/` folder deleted (superseded).
 - **Live app URL is `tenly-five.vercel.app`**, not `tenly-xi` (404) — CLAUDE.md corrected. `app.tenly.us` does not resolve. `tenly.onrender.com/health` did not answer (timeout) when checked — Render instance likely asleep/free tier.
 - Owner uploads `C:\Projects\Tenly\marketing-site\` to Netlify; then verify with the commands in `marketing-site/README.md`.
 - P1: connect Netlify to the repo (`marketing-site/` as publish dir, no build command) so pushes deploy.
 
 ## Open decisions (owner)
-- Testimonials on www.tenly.us: were the three quotes from real users? If yes, say so and I restore the section with "leader" wording.
 - Is `bcrimmel10@gmail.com` also a founder/comp account (`billing_exempt`)? Backfill currently marks only `demo@tenly.app` and `bcrimmel@sdzwa.org`.
 - Contact address: `hello@tenly.app` is still the constant in `client/src/lib/plans.ts` (unreachable UI). Site is tenly.us.
 - What deploys `tenly.us`? The repo's `marketing/index.html` now has the locked pricing, but the live site is not in this repo's deploy path.

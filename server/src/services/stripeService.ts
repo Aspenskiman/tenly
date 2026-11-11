@@ -2,14 +2,31 @@ import Stripe from 'stripe';
 import { Plan } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import type { PaidPlanKey } from '../lib/plans.js';
+import { stripeSecretKey } from '../lib/config.js';
 
 
-// Explicit timeout and retries: the SDK default is an 80 s timeout, which
-// would hold a request open far longer than Render's proxy allows.
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? 'sk_missing', {
-  timeout: 20_000,
-  maxNetworkRetries: 2,
-});
+// Lazy client: STRIPE_SECRET_KEY is optional while BILLING_ENABLED=false, so
+// nothing may construct a client at import time. Explicit timeout and
+// retries: the SDK default is an 80 s timeout, longer than Render's proxy allows.
+type StripeClient = InstanceType<typeof Stripe>;
+let client: StripeClient | null = null;
+export function getStripe(): StripeClient {
+  const key = stripeSecretKey();
+  if (!key) throw new StripeNotConfiguredError();
+  if (!client) client = new Stripe(key, { timeout: 20_000, maxNetworkRetries: 2 });
+  return client;
+}
+
+export class StripeNotConfiguredError extends Error {
+  constructor() {
+    super('Stripe is not configured: STRIPE_SECRET_KEY is not set');
+    this.name = 'StripeNotConfiguredError';
+  }
+}
+
+export function isStripeConfigured(): boolean {
+  return !!stripeSecretKey();
+}
 
 // One Stripe price per plan sold at launch. Both checkout flows use these.
 export const PRICE_IDS: Record<PaidPlanKey, string | undefined> = {
@@ -44,7 +61,7 @@ export async function createCheckoutSession({
 
   let customerId = company.stripe_customer_id ?? undefined;
   if (!customerId) {
-    const customer = await stripe.customers.create({
+    const customer = await getStripe().customers.create({
       metadata: { companyId, managerId },
     });
     customerId = customer.id;
@@ -54,7 +71,7 @@ export async function createCheckoutSession({
     });
   }
 
-  const session = await stripe.checkout.sessions.create({
+  const session = await getStripe().checkout.sessions.create({
     customer: customerId,
     mode: 'subscription',
     line_items: [{ price: priceId, quantity: 1 }],
@@ -75,7 +92,7 @@ export async function handleWebhook(payload: Buffer, signature: string) {
   let event: any;
 
   try {
-    event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
+    event = getStripe().webhooks.constructEvent(payload, signature, webhookSecret);
   } catch (err) {
     throw new Error(`Webhook signature verification failed: ${err}`);
   }
@@ -111,7 +128,7 @@ export async function handleWebhook(payload: Buffer, signature: string) {
         // subscription. Cancel the old one so the customer is not billed twice.
         if (isCheckout && previousSubId && previousSubId !== subscriptionId) {
           try {
-            await stripe.subscriptions.cancel(previousSubId, { prorate: true });
+            await getStripe().subscriptions.cancel(previousSubId, { prorate: true });
             console.log(`[Stripe] Cancelled previous subscription ${previousSubId}`);
           } catch (err) {
             console.error(`[Stripe] Could not cancel previous subscription ${previousSubId}:`, err);
@@ -151,7 +168,7 @@ export async function createPreAuthCheckoutSession({
   const priceId = PRICE_IDS[plan];
   const { amount, name } = PRE_AUTH_PRICES[plan];
 
-  const session = await stripe.checkout.sessions.create({
+  const session = await getStripe().checkout.sessions.create({
     mode: 'subscription',
     line_items: [
       priceId
@@ -176,7 +193,7 @@ export async function createPreAuthCheckoutSession({
 }
 
 export async function getPreAuthSession(sessionId: string) {
-  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  const session = await getStripe().checkout.sessions.retrieve(sessionId);
 
   const meta = session.metadata ?? {};
   const customerEmail =

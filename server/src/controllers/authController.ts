@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { z } from 'zod';
 import { Tier, Plan } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { stripe } from '../services/stripeService.js';
+import { getStripe } from '../services/stripeService.js';
 import { AuthPayload, AuthRequest } from '../types/index.js';
 import { PLAN_TO_TIER } from '../lib/plans.js';
 
@@ -86,7 +86,7 @@ export async function registerCreator(req: Request, res: Response): Promise<void
   try {
     const { name, email, password, companyName, teamName, sessionId } = req.body as z.infer<typeof registerCreatorSchema>;
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const session = await getStripe().checkout.sessions.retrieve(sessionId);
     if (session.payment_status !== 'paid') {
       res.status(402).json({ error: 'Payment not completed' });
       return;
@@ -156,7 +156,7 @@ export async function registerCreator(req: Request, res: Response): Promise<void
     // (plan change, cancellation) can find it.
     if (stripeSubscriptionId) {
       try {
-        await stripe.subscriptions.update(stripeSubscriptionId, {
+        await getStripe().subscriptions.update(stripeSubscriptionId, {
           metadata: { companyId: company.id, plan },
         });
       } catch (err) {

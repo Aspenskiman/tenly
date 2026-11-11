@@ -16,7 +16,8 @@ import { prisma } from '../src/lib/prisma.js';
 
 const LAUNCH_DAY = new Date('2026-11-11T00:00:00Z');
 const FREE_PERIOD_DAYS = 90;
-const DEFAULT_FOUNDERS = ['demo@tenly.app'];
+// Owner decision 2026-11-11: only these two are comp. bcrimmel10@gmail.com is NOT.
+const DEFAULT_FOUNDERS = ['demo@tenly.app', 'bcrimmel@sdzwa.org'];
 
 function addDays(d: Date, n: number): Date {
   const out = new Date(d);

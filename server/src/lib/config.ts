@@ -22,3 +22,16 @@ export function clientUrl(): string {
 export function isProduction(): boolean {
   return process.env.NODE_ENV === 'production';
 }
+
+export function stripeSecretKey(): string | undefined {
+  const k = process.env.STRIPE_SECRET_KEY?.trim();
+  return k ? k : undefined;
+}
+
+// Called once at boot. A Stripe key is only required when billing is on;
+// during the free period the server must start without one.
+export function assertBillingConfig(): void {
+  if (isBillingEnabled() && !stripeSecretKey()) {
+    throw new Error('BILLING_ENABLED=true but STRIPE_SECRET_KEY is not set. Set the key or turn billing off.');
+  }
+}

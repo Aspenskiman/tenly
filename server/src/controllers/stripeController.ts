@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import {
-  stripe,
+  getStripe,
+  isStripeConfigured,
   createPreAuthCheckoutSession,
   getPreAuthSession,
 } from '../services/stripeService.js';
@@ -56,6 +57,10 @@ export async function getSession(req: Request, res: Response): Promise<void> {
 }
 
 export async function handlePreAuthWebhook(req: Request, res: Response): Promise<void> {
+  if (!isStripeConfigured()) {
+    res.status(503).json({ error: 'Stripe is not configured' });
+    return;
+  }
   const sig = req.headers['stripe-signature'] as string;
   if (!sig) {
     res.status(400).json({ error: 'Missing stripe-signature header' });
@@ -64,7 +69,7 @@ export async function handlePreAuthWebhook(req: Request, res: Response): Promise
 
   let event: any;
   try {
-    event = stripe.webhooks.constructEvent(
+    event = getStripe().webhooks.constructEvent(
       req.body as Buffer,
       sig,
       // Stripe issues one signing secret per endpoint. This endpoint is optional

@@ -3,7 +3,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { requireBillingEnabled } from '../middleware/billingEnabled.js';
 import { checkoutLimiter } from '../middleware/rateLimiter.js';
 import { getPlanStatus, createCheckout } from '../controllers/billingController.js';
-import { handleWebhook } from '../services/stripeService.js';
+import { handleWebhook, isStripeConfigured } from '../services/stripeService.js';
 
 const router = Router();
 
@@ -15,6 +15,10 @@ router.post('/checkout', requireBillingEnabled, checkoutLimiter, requireAuth, re
 router.post(
   '/webhook',
   async (req: Request, res: Response) => {
+    if (!isStripeConfigured()) {
+      res.status(503).json({ error: 'Stripe is not configured' });
+      return;
+    }
     const sig = req.headers['stripe-signature'] as string;
     if (!sig) {
       res.status(400).json({ error: 'Missing stripe-signature header' });
