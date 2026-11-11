@@ -115,7 +115,8 @@ client/src/
   components/                 Navbar (free-period badge → PricingModal), PricingModal, ErrorBoundary, PlanModal/UpgradeModal (retired)
   pages/                      CompanyDashboard, TeamDashboard, TeamRoster, LogScore, MemberDashboard (leader's view), WeeklyDigest,
                               CreatorDashboard, Login, Register, InviteAccept, SetupCompany/BillingSuccess (retired)
-marketing/index.html          static site; pricing section matches the locked table
+marketing-site/               www.tenly.us — index.html + 7 PNGs, no build step. Deployed by MANUAL drag-and-drop to
+                              Netlify (not connected to the repo; P1). Pushing never updates the live site. See its README.
 ```
 
 ## Dev commands
@@ -144,7 +145,7 @@ Full template: `.env.example`.
 - **Deploy branch: `main`.** `master` is retired (kept until after launch, then deleted). Never push to both.
 - Backend → Render service `tenly-api`, root `server/`. Build `npm ci --include=dev && npx prisma generate && npm run build`; pre-deploy `npx prisma migrate deploy`; start `node dist/index.js`; health `/health` (checks the DB; 503 when it can't).
 - Frontend → Vercel, root `client/`, build `npm run build`, output `dist/`.
-- Domains: app at `app.tenly.us` (DNS/env to be confirmed by owner), API at `tenly.onrender.com`, marketing at `tenly.us`.
+- Live URLs (verified 2026-11-11): app **https://tenly-five.vercel.app** (serves /register; `tenly-xi.vercel.app` is dead, `app.tenly.us` does not resolve yet), API `https://tenly.onrender.com`, marketing `https://www.tenly.us` (Netlify, manual upload). Marketing CTAs point at the live app signup; switch them to `app.tenly.us/register` when that DNS exists.
 
 ## Brand / vocabulary
 

@@ -30,7 +30,14 @@ Prompt 1 (audit) and prompt 2 (harden + free-start launch) are done up to the po
 6. Give me a valid Stripe key (test and, when ready, live) → run `scripts/stripe-orphan-sessions.ts` → owner refunds by hand.
 7. Prompt 3: billing (License ↔ Stripe, team codes, CompanyTeamLink, company logins, webhook idempotency, remove pre-auth flow).
 
+## Marketing site (www.tenly.us)
+- Netlify static site, manual drag-and-drop, was not in the repo. Downloaded 2026-11-11 into `marketing-site/` (index.html + 7 PNGs) and fixed: locked pricing, "leader", no zone labels, no "anonymized", names-never-shared promise, testimonials removed (unconfirmed quotes; restorable from git history of the first `marketing-site/` commit), all 4 CTAs → `https://tenly-five.vercel.app/register`. Old `marketing/` folder deleted (superseded).
+- **Live app URL is `tenly-five.vercel.app`**, not `tenly-xi` (404) — CLAUDE.md corrected. `app.tenly.us` does not resolve. `tenly.onrender.com/health` did not answer (timeout) when checked — Render instance likely asleep/free tier.
+- Owner uploads `C:\Projects\Tenly\marketing-site\` to Netlify; then verify with the commands in `marketing-site/README.md`.
+- P1: connect Netlify to the repo (`marketing-site/` as publish dir, no build command) so pushes deploy.
+
 ## Open decisions (owner)
+- Testimonials on www.tenly.us: were the three quotes from real users? If yes, say so and I restore the section with "leader" wording.
 - Is `bcrimmel10@gmail.com` also a founder/comp account (`billing_exempt`)? Backfill currently marks only `demo@tenly.app` and `bcrimmel@sdzwa.org`.
 - Contact address: `hello@tenly.app` is still the constant in `client/src/lib/plans.ts` (unreachable UI). Site is tenly.us.
 - What deploys `tenly.us`? The repo's `marketing/index.html` now has the locked pricing, but the live site is not in this repo's deploy path.
