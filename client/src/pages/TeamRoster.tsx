@@ -89,7 +89,6 @@ function AddMemberModal({ teamId, onClose, onAdded, onUpgradeRequired }: {
   onUpgradeRequired: () => void;
 }) {
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
   const [isPending, setIsPending] = useState(false);
   const qc = useQueryClient();
 
@@ -97,7 +96,7 @@ function AddMemberModal({ teamId, onClose, onAdded, onUpgradeRequired }: {
     if (!name.trim()) return;
     setIsPending(true);
     try {
-      await addMember(teamId, { name: name.trim(), email: email.trim() || undefined });
+      await addMember(teamId, { name: name.trim() });
       qc.invalidateQueries({ queryKey: ['teams'] });
       onAdded();
       onClose();
@@ -109,7 +108,6 @@ function AddMemberModal({ teamId, onClose, onAdded, onUpgradeRequired }: {
         localStorage.setItem('pendingMember', JSON.stringify({
           teamId,
           name: name.trim(),
-          email: email.trim() || undefined,
         }));
         onClose();
         onUpgradeRequired();
@@ -131,13 +129,7 @@ function AddMemberModal({ teamId, onClose, onAdded, onUpgradeRequired }: {
             className="w-full px-3 py-2.5 bg-[#1A1A35] border border-[rgba(124,111,247,0.2)] rounded-xl text-sm text-white placeholder:text-[rgba(180,180,255,0.35)] focus:outline-none focus:border-zinc-500"
             autoFocus
           />
-          <input
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="Email (optional)"
-            type="email"
-            className="w-full px-3 py-2.5 bg-[#1A1A35] border border-[rgba(124,111,247,0.2)] rounded-xl text-sm text-white placeholder:text-[rgba(180,180,255,0.35)] focus:outline-none focus:border-zinc-500"
-          />
+          <p className="text-xs" style={{ color: 'rgba(180,180,255,0.35)' }}>Team members never get a login or an email. This is your record.</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -217,6 +209,9 @@ export default function TeamRoster() {
           <div>
             <h1 className="text-xl font-black text-white">{team.name}</h1>
             <p className="text-xs text-[rgba(180,180,255,0.35)] mt-0.5">{members.length} member{members.length !== 1 ? 's' : ''}</p>
+            {members.length > 10 && (
+              <p className="text-xs mt-1" style={{ color: 'rgba(180,180,255,0.35)' }}>Past 10 people, weekly 1:1s get hard to keep. No limit — just a heads-up.</p>
+            )}
           </div>
           <button
             onClick={() => setAddingToTeam(team.id)}

@@ -1,9 +1,6 @@
 import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { AuthRequest } from '../types/index.js';
-import { MEMBER_LIMITS } from '../lib/plans.js';
-
-const prisma = new PrismaClient();
 
 export async function addMember(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -12,32 +9,14 @@ export async function addMember(req: AuthRequest, res: Response): Promise<void> 
 
     const team = await prisma.team.findFirst({
       where: { id: teamId, manager_id: req.user!.userId },
-      include: { company: true },
     });
     if (!team) {
       res.status(404).json({ error: 'Team not found' });
       return;
     }
 
-    const limit = MEMBER_LIMITS[team.company.plan];
-    if (limit !== null) {
-      const activeCount = await prisma.teamMember.count({
-        where: {
-          team: { company_id: team.company.id },
-          archived_at: null,
-        },
-      });
-      if (activeCount >= limit) {
-        res.status(403).json({
-          error: 'UPGRADE_REQUIRED',
-          message: `Your plan supports up to ${limit} members. Upgrade to add more.`,
-          limit,
-          current: activeCount,
-        });
-        return;
-      }
-    }
-
+    // No team size cap. The locked pricing bills extra members; it never
+    // blocks adding them. (UI shows a gentle note past 10.)
     const member = await prisma.teamMember.create({
       data: { team_id: teamId, name, email },
     });
@@ -53,10 +32,9 @@ export async function archiveMember(req: AuthRequest, res: Response): Promise<vo
     const { memberId } = req.params;
 
     const member = await prisma.teamMember.findFirst({
-      where: { id: memberId },
-      include: { team: true },
+      where: { id: memberId, team: { manager_id: req.user!.userId } },
     });
-    if (!member || member.team.manager_id !== req.user!.userId) {
+    if (!member) {
       res.status(404).json({ error: 'Member not found' });
       return;
     }

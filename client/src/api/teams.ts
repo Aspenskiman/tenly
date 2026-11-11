@@ -13,7 +13,8 @@ export interface Team {
   name: string;
   manager_id?: string;
   manager?: { id: string; name: string };
-  members: TeamMember[];
+  members?: TeamMember[];   // leader endpoints only; company endpoints send memberCount
+  memberCount?: number;
 }
 
 export interface HappinessEntry {
@@ -118,7 +119,3 @@ export async function getMemberEntries(
   return data.entries;
 }
 
-export async function getCompanyData(days = 30) {
-  const { data } = await api.get(`/company/entries?days=${days}`);
-  return data.teams as Array<Team & { members: Array<TeamMember & { entries: HappinessEntry[] }> }>;
-}

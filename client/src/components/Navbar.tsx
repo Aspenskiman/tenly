@@ -3,7 +3,10 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { getPlanStatus } from '../api/billing';
+import { BILLING_ENABLED } from '../lib/billing';
+import { theme } from '../lib/theme';
 import PlanModal from './PlanModal';
+import PricingModal from './PricingModal';
 
 const PLAN_BADGE: Record<string, { label: string; color: string; bg: string }> = {
   FREE:            { label: 'Connect',   color: 'rgba(180,180,255,0.5)',  bg: 'rgba(180,180,255,0.08)' },
@@ -20,10 +23,11 @@ export default function Navbar() {
   const location = useLocation();
   const [showPlan, setShowPlan] = useState(false);
 
+  // Old tier badge; only consulted while billing is enabled (retired model).
   const { data: planStatus } = useQuery({
     queryKey: ['plan-status'],
     queryFn: getPlanStatus,
-    enabled: !!user,
+    enabled: !!user && BILLING_ENABLED,
     staleTime: 60_000,
   });
 
@@ -32,14 +36,15 @@ export default function Navbar() {
     navigate('/login');
   };
 
-  const isManager = user?.role === 'manager';
+  const isLeader = user?.role === 'manager';
   const isCreator = user?.role === 'creator';
-  const plan = planStatus?.plan ?? 'FREE';
-  const badge = PLAN_BADGE[plan] ?? PLAN_BADGE.FREE;
-  const badgeLabel = badge.label;
 
-  const navLinks = (isManager || isCreator) ? [
-    { to: '/dashboard', label: 'Dashboard' },
+  const badge = BILLING_ENABLED
+    ? (PLAN_BADGE[planStatus?.plan ?? 'FREE'] ?? PLAN_BADGE.FREE)
+    : { label: 'Free period', color: theme.accentLt, bg: 'rgba(124,111,247,0.12)' };
+
+  const navLinks = (isLeader || isCreator) ? [
+    { to: '/dashboard', label: 'Picture' },
     { to: '/roster', label: 'Roster' },
     { to: '/log', label: '+ Log' },
     { to: '/digest', label: 'Digest' },
@@ -48,8 +53,8 @@ export default function Navbar() {
   return (
     <>
       <nav style={{
-        background: '#13132A',
-        borderBottom: '1px solid rgba(124,111,247,0.15)',
+        background: theme.surface,
+        borderBottom: `1px solid ${theme.border}`,
         padding: '0 16px',
         height: 52,
         display: 'flex',
@@ -61,14 +66,14 @@ export default function Navbar() {
             fontSize: 18,
             fontWeight: 900,
             letterSpacing: '-0.03em',
-            color: '#A78BFA',
+            color: theme.accentLt,
             textDecoration: 'none',
             fontFamily: "'DM Sans', system-ui, sans-serif",
           }}>
             tenly
           </Link>
 
-          {(isManager || isCreator) && (
+          {(isLeader || isCreator) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               {navLinks.map(link => {
                 const active = location.pathname === link.to;
@@ -83,7 +88,7 @@ export default function Navbar() {
                       borderRadius: 8,
                       textDecoration: 'none',
                       background: active ? 'rgba(124,111,247,0.15)' : 'transparent',
-                      color: active ? '#A78BFA' : 'rgba(180,180,255,0.4)',
+                      color: active ? theme.accentLt : 'rgba(180,180,255,0.4)',
                       transition: 'all 0.15s',
                     }}
                   >
@@ -109,21 +114,21 @@ export default function Navbar() {
                 borderRadius: 6,
                 textDecoration: 'none',
                 background: active ? 'rgba(124,111,247,0.25)' : 'transparent',
-                color: active ? '#A78BFA' : 'rgba(180,180,255,0.4)',
+                color: active ? theme.accentLt : 'rgba(180,180,255,0.4)',
                 transition: 'all 0.15s',
               });
               return (
-                <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(124,111,247,0.08)', border: '1px solid rgba(124,111,247,0.2)', borderRadius: 8, padding: '2px 3px', gap: 2 }}>
-                  <Link to="/creator-dashboard" style={tabStyle(onCreator)}>Creator</Link>
-                  <Link to="/dashboard" style={tabStyle(!onCreator)}>Team Leader</Link>
+                <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(124,111,247,0.08)', border: `1px solid rgba(124,111,247,0.2)`, borderRadius: 8, padding: '2px 3px', gap: 2 }}>
+                  <Link to="/creator-dashboard" style={tabStyle(onCreator)}>Company</Link>
+                  <Link to="/dashboard" style={tabStyle(!onCreator)}>Leader</Link>
                 </div>
               );
             })()}
 
-            {/* Plan badge */}
+            {/* Plan / free-period badge */}
             <button
               onClick={() => setShowPlan(true)}
-              title={`${badgeLabel} plan — click to manage`}
+              title={BILLING_ENABLED ? `${badge.label} plan — click to manage` : 'Free for 90 days — see pricing'}
               style={{
                 fontSize: 10,
                 fontWeight: 600,
@@ -143,7 +148,7 @@ export default function Navbar() {
               onMouseEnter={e => (e.currentTarget.style.opacity = '0.75')}
               onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
             >
-              {badgeLabel}
+              {badge.label}
             </button>
 
             <button
@@ -167,7 +172,9 @@ export default function Navbar() {
         )}
       </nav>
 
-      {showPlan && <PlanModal onClose={() => setShowPlan(false)} />}
+      {showPlan && (BILLING_ENABLED
+        ? <PlanModal onClose={() => setShowPlan(false)} />
+        : <PricingModal onClose={() => setShowPlan(false)} trialEndsAt={user?.trialEndsAt} />)}
     </>
   );
 }

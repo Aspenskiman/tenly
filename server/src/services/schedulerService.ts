@@ -1,9 +1,8 @@
 import cron from 'node-cron';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { calculateTrend } from './trendService.js';
 import { sendWeeklyDigest } from './emailService.js';
 
-const prisma = new PrismaClient();
 
 async function runWeeklyDigest() {
   console.log('[Scheduler] Running weekly digest...');
@@ -34,13 +33,13 @@ async function runWeeklyDigest() {
       const teamAvg =
         allScores.length > 0 ? allScores.reduce((s, v) => s + v, 0) / allScores.length : 0;
 
-      const membersAtRisk = team.members
+      const trendingDown = team.members
         .map((m) => {
           const trend = calculateTrend(m.id, m.entries);
           const recent = trend.recentAvg ?? 0;
           return { name: m.name, avg: recent, trend: trend.trend };
         })
-        .filter((m) => m.trend === 'down' || m.avg < 5);
+        .filter((m) => m.trend === 'down');
 
       const now = new Date();
       const period = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -51,7 +50,7 @@ async function runWeeklyDigest() {
         teamName: team.name,
         period,
         teamAvg,
-        membersAtRisk,
+        trendingDown,
       });
     }
   }

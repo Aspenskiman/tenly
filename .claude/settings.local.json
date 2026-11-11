@@ -60,7 +60,16 @@
       "Bash(node generate.js)",
       "Bash(node build.js)",
       "Bash(Get-ChildItem \"C:\\\\Projects\\\\Tenly\\\\server\\\\prisma\\\\migrations\" -Recurse)",
-      "Bash(Select-Object FullName, Length)"
+      "Bash(Select-Object FullName, Length)",
+      "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\Tenly\" -Directory)",
+      "Bash(Select-Object Name)",
+      "Bash(xargs ls *)",
+      "Bash(npx remotion *)",
+      "Bash(cat C:\\\\\\\\Users\\\\\\\\bcrim\\\\\\\\AppData\\\\\\\\Local\\\\\\\\Temp\\\\\\\\claude\\\\\\\\C--Projects-Tenly\\\\\\\\4959fcce-117c-4143-b539-4961b1b90c82\\\\\\\\tasks\\\\\\\\bvapff14e.output)",
+      "Skill(superpowers:subagent-driven-development)",
+      "Bash(grep *)",
+      "Skill(superpowers:brainstorming)",
+      "Bash(npx tsx *)"
     ]
   }
 }

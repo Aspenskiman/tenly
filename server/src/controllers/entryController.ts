@@ -1,20 +1,25 @@
 import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { AuthRequest } from '../types/index.js';
 import { calculateTrend } from '../services/trendService.js';
+import { parseDays, sinceDays } from '../lib/query.js';
 
-const prisma = new PrismaClient();
+// A member is visible to exactly one user: the leader of their team.
+// (A creator is the leader of the teams they lead, nothing more.)
+async function findOwnedMember(memberId: string, userId: string) {
+  return prisma.teamMember.findFirst({
+    where: { id: memberId, team: { manager_id: userId } },
+    include: { team: true },
+  });
+}
 
 export async function logEntry(req: AuthRequest, res: Response): Promise<void> {
   try {
     const { memberId } = req.params;
     const { score, notes, interaction_date } = req.body;
 
-    const member = await prisma.teamMember.findFirst({
-      where: { id: memberId, archived_at: null },
-      include: { team: true },
-    });
-    if (!member || member.team.manager_id !== req.user!.userId) {
+    const member = await findOwnedMember(memberId, req.user!.userId);
+    if (!member || member.archived_at) {
       res.status(404).json({ error: 'Team member not found' });
       return;
     }
@@ -38,15 +43,22 @@ export async function logEntry(req: AuthRequest, res: Response): Promise<void> {
 export async function getMemberEntries(req: AuthRequest, res: Response): Promise<void> {
   try {
     const { memberId } = req.params;
-    const { days = '30' } = req.query;
+    const days = parseDays(req.query.days, 30);
+    if (days === null) {
+      res.status(400).json({ error: 'days must be an integer between 1 and 365' });
+      return;
+    }
 
-    const since = new Date();
-    since.setDate(since.getDate() - parseInt(days as string, 10));
+    const member = await findOwnedMember(memberId, req.user!.userId);
+    if (!member) {
+      res.status(404).json({ error: 'Team member not found' });
+      return;
+    }
 
     const entries = await prisma.happinessEntry.findMany({
       where: {
         team_member_id: memberId,
-        interaction_date: { gte: since },
+        interaction_date: { gte: sinceDays(days) },
       },
       orderBy: { interaction_date: 'asc' },
     });
@@ -58,42 +70,14 @@ export async function getMemberEntries(req: AuthRequest, res: Response): Promise
   }
 }
 
-export async function getCompanyEntries(req: AuthRequest, res: Response): Promise<void> {
-  try {
-    const { days = '30' } = req.query;
-    const since = new Date();
-    since.setDate(since.getDate() - parseInt(days as string, 10));
-
-    const teams = await prisma.team.findMany({
-      where: { company_id: req.user!.companyId },
-      include: {
-        members: {
-          where: { archived_at: null },
-          include: {
-            entries: {
-              where: { interaction_date: { gte: since } },
-              orderBy: { interaction_date: 'asc' },
-            },
-          },
-        },
-        manager: { select: { id: true, name: true } },
-      },
-    });
-
-    res.json({ teams });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch company entries' });
-  }
-}
-
 export async function getTeamSummary(req: AuthRequest, res: Response): Promise<void> {
   try {
     const { teamId } = req.params;
-    const { days = '90' } = req.query;
-
-    const since = new Date();
-    since.setDate(since.getDate() - parseInt(days as string, 10));
+    const days = parseDays(req.query.days, 90);
+    if (days === null) {
+      res.status(400).json({ error: 'days must be an integer between 1 and 365' });
+      return;
+    }
 
     const team = await prisma.team.findFirst({
       where: { id: teamId, manager_id: req.user!.userId },
@@ -103,7 +87,7 @@ export async function getTeamSummary(req: AuthRequest, res: Response): Promise<v
           orderBy: { name: 'asc' },
           include: {
             entries: {
-              where: { interaction_date: { gte: since } },
+              where: { interaction_date: { gte: sinceDays(days) } },
               orderBy: { interaction_date: 'asc' },
             },
           },

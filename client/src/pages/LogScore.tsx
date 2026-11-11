@@ -4,12 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../components/Layout';
 import { getMyTeams, getTeamSummary, logEntry, getMemberEntries, MemberWithTrend } from '../api/teams';
 import { scoreColor, scoreTextColor, formatDate } from '../lib/scores';
-
-function suggestionAccent(s: number): string {
-  if (s >= 8) return '#22C55E';
-  if (s >= 5) return '#FFF200';
-  return '#F97316';
-}
+import { theme } from '../lib/theme';
 
 const SUGGESTIONS: Record<number, string> = {
   1: "You're already showing up for them. Is there anything they need right now?",
@@ -171,10 +166,10 @@ export default function LogScore() {
                 key={score}
                 className="rounded-lg px-4 py-3"
                 style={{
-                  backgroundColor: '#1F1F23',
-                  border: '1px solid #27272C',
+                  backgroundColor: theme.card,
+                  border: `1px solid ${theme.border}`,
                   borderLeftWidth: '3px',
-                  borderLeftColor: suggestionAccent(score),
+                  borderLeftColor: scoreColor(score),
                   animation: 'fadeIn 0.15s ease',
                 }}
               >

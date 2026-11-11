@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import {
   stripe,
   createPreAuthCheckoutSession,
@@ -7,7 +7,6 @@ import {
 } from '../services/stripeService.js';
 import { PAID_PLAN_KEYS, PaidPlanKey } from '../lib/plans.js';
 
-const prisma = new PrismaClient();
 
 export async function createPreAuthCheckout(req: Request, res: Response): Promise<void> {
   try {

@@ -1,10 +1,10 @@
 import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { AuthRequest } from '../types/index.js';
 import { createCheckoutSession } from '../services/stripeService.js';
 import { MEMBER_LIMITS, PAID_PLAN_KEYS, PaidPlanKey } from '../lib/plans.js';
+import { isBillingEnabled } from '../lib/config.js';
 
-const prisma = new PrismaClient();
 
 export async function getPlanStatus(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -20,6 +20,7 @@ export async function getPlanStatus(req: AuthRequest, res: Response): Promise<vo
       plan: company.plan,
       tier: company.tier,
       memberLimit: MEMBER_LIMITS[company.plan] ?? null,
+      billingEnabled: isBillingEnabled(),
     });
   } catch (err) {
     console.error(err);

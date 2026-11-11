@@ -1,10 +1,15 @@
 import Stripe from 'stripe';
-import { PrismaClient, Plan } from '@prisma/client';
+import { Plan } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import type { PaidPlanKey } from '../lib/plans.js';
 
-const prisma = new PrismaClient();
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+// Explicit timeout and retries: the SDK default is an 80 s timeout, which
+// would hold a request open far longer than Render's proxy allows.
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? 'sk_missing', {
+  timeout: 20_000,
+  maxNetworkRetries: 2,
+});
 
 // One Stripe price per plan sold at launch. Both checkout flows use these.
 export const PRICE_IDS: Record<PaidPlanKey, string | undefined> = {

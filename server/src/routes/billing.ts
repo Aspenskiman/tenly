@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireBillingEnabled } from '../middleware/billingEnabled.js';
+import { checkoutLimiter } from '../middleware/rateLimiter.js';
 import { getPlanStatus, createCheckout } from '../controllers/billingController.js';
 import { handleWebhook } from '../services/stripeService.js';
 
@@ -7,7 +9,8 @@ const router = Router();
 
 router.get('/plan', requireAuth, getPlanStatus);
 
-router.post('/checkout', requireAuth, requireRole('manager', 'creator'), createCheckout);
+// Unreachable until BILLING_ENABLED=true (prompt 3 ships the new model).
+router.post('/checkout', requireBillingEnabled, checkoutLimiter, requireAuth, requireRole('manager', 'creator'), createCheckout);
 
 router.post(
   '/webhook',

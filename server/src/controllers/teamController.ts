@@ -1,8 +1,6 @@
 import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { AuthRequest } from '../types/index.js';
-
-const prisma = new PrismaClient();
 
 export async function getMyTeams(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -23,20 +21,26 @@ export async function getMyTeams(req: AuthRequest, res: Response): Promise<void>
   }
 }
 
+// Company-level team list. Never includes members. The leader's name is an
+// administrative field for the creator (who assigns leaders); a viewer
+// (executive) gets team names and counts only.
 export async function getAllTeams(req: AuthRequest, res: Response): Promise<void> {
   try {
+    const isAdmin = req.user!.role === 'creator';
     const teams = await prisma.team.findMany({
       where: { company_id: req.user!.companyId },
-      include: {
-        manager: { select: { id: true, name: true, email: true } },
-        members: {
-          where: { archived_at: null },
-          orderBy: { name: 'asc' },
-        },
+      select: {
+        id: true,
+        name: true,
+        created_at: true,
+        _count: { select: { members: { where: { archived_at: null } } } },
+        ...(isAdmin ? { manager: { select: { id: true, name: true, email: true } } } : {}),
       },
       orderBy: { name: 'asc' },
     });
-    res.json({ teams });
+    res.json({
+      teams: teams.map(({ _count, ...t }) => ({ ...t, memberCount: _count.members })),
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch teams' });
@@ -59,11 +63,12 @@ export async function updateTeam(req: AuthRequest, res: Response): Promise<void>
     const data: { name?: string; manager_id?: string } = {};
     if (name !== undefined) data.name = name;
     if (managerId !== undefined) {
-      const manager = await prisma.user.findFirst({
-        where: { id: managerId, company_id: req.user!.companyId, role: 'manager' },
+      // Any leader in the company, including the creator, can lead a team.
+      const leader = await prisma.user.findFirst({
+        where: { id: managerId, company_id: req.user!.companyId, role: { in: ['manager', 'creator'] } },
       });
-      if (!manager) {
-        res.status(404).json({ error: 'Manager not found' });
+      if (!leader) {
+        res.status(404).json({ error: 'Leader not found' });
         return;
       }
       data.manager_id = managerId;
@@ -105,7 +110,7 @@ export async function getCompanyStats(req: AuthRequest, res: Response): Promise<
 export async function getCompanyManagers(req: AuthRequest, res: Response): Promise<void> {
   try {
     const managers = await prisma.user.findMany({
-      where: { company_id: req.user!.companyId, role: 'manager' },
+      where: { company_id: req.user!.companyId, role: { in: ['manager', 'creator'] } },
       select: { id: true, name: true, email: true },
       orderBy: { name: 'asc' },
     });

@@ -6,3 +6,5 @@ build/
 *.log
 .prisma/
 .worktrees/
+.env.production.local
+.env.*.local

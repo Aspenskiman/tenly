@@ -38,7 +38,8 @@ export default function Register() {
         </div>
 
         <div className="rounded-2xl p-8" style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}>
-          <h2 className="text-xl font-semibold text-white mb-6">Create your free account</h2>
+          <h2 className="text-xl font-semibold text-white mb-1">Create your leader account</h2>
+          <p className="text-xs mb-6" style={{ color: theme.textMid }}>Free for 90 days. No card needed.</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -93,7 +94,7 @@ export default function Register() {
               className="w-full py-2.5 rounded-xl font-semibold text-sm transition disabled:opacity-50"
               style={{ backgroundColor: theme.accent, color: '#FFFFFF' }}
             >
-              {loading ? 'Creating account…' : 'Create free account'}
+              {loading ? 'Creating account…' : 'Start free'}
             </button>
           </form>
 
