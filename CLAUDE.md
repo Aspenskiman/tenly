@@ -1,285 +1,151 @@
 # Tenly — CLAUDE.md
 
 > "Stop asking 'How are you doing?' — start knowing."
-> Tenly gives leaders a simple, shared language for human connection. After every 1:1, a leader logs a Tenly score (1–10). Over time those numbers reveal who's thriving and who needs attention — before it's too late.
+> After every 1:1, a leader logs a Tenly score (1–10). Over time those numbers show who's doing well and who needs attention — before it's too late.
 
-**The score is always logged by the leader after a real conversation, never by the employee.** This is a core product decision, not an oversight.
-
----
-
-## CANONICAL PRICING — never deviate from this
-
-| Prisma Enum  | Customer Name | Price    | Member Limit |
-|--------------|---------------|----------|--------------|
-| FREE         | Connect       | $0       | 5            |
-| SOLO         | Listen        | $15/mo   | 25           |
-| GROWTH       | Align         | $49/mo   | 75           |
-| TEAM         | Culture       | $99/mo   | 150          |
-| ENTERPRISE   | Elevate       | $199/mo  | 500          |
-
-### Launch offering (decided 2026-10-08)
-
-Only **Connect (free), Listen ($15) and Align ($49)** are shown and sold at launch. Teams over 75 members get a "Talk to us" link. Culture and Elevate stay in the enum and limits table but are hidden; to switch one on, add it to `PAID_PLAN_KEYS` in `server/src/lib/plans.ts` and to `PaidPlanKey` / `PAID_TIERS` in `client/src/lib/plans.ts`, and create its Stripe price.
-
-All prices, plan names, member limits, and Prisma enum values anywhere in the codebase must match this table exactly. Do not invent, assume, or derive pricing from old code — come back to this table.
+**Read `SESSION_MEMORY_<latest date>.md` first.** It is the source of truth for where things stand, what is next and what is undecided. `LAUNCH_AUDIT_2026-11-11.md` holds the audit with per-row status.
 
 ---
 
-## Tech Stack
+## Locked product rules (2026-11-11) — never violate
 
-| Layer      | Technology                                               |
-|------------|----------------------------------------------------------|
-| Frontend   | React 18 + TypeScript + Vite + Tailwind CSS + Recharts   |
-| Backend    | Node.js + Express + TypeScript                           |
-| Database   | PostgreSQL + Prisma ORM                                  |
-| Auth       | JWT (15 min access) + Refresh tokens (7 days), httpOnly cookies |
-| Email      | Nodemailer — console transport in dev, SMTP in prod      |
-| Scheduler  | node-cron — weekly digest every Monday 7 AM ET           |
-| Payments   | Stripe (Checkout + webhooks)                             |
-| Deployment | Backend → Render, Frontend → Vercel                      |
+- **Leader-only tool.** Team members never get a license, account, login, invite, email or notification. Tenly does not replace the in-person 1:1: the leader has the conversation and the leader logs the score. Team members are records the leader keeps (name plus optional leader-only notes). `TeamMember.email` exists in the DB but is never required and never used.
+- **UI copy says "leader", never "manager".** DB enums (`Role.manager`) are unchanged.
+- **No zone labels anywhere** (Crisis / Drifting / Watch / Sweet Spot / Thriving / Silent Zone). No copy implying any score is better than another. Scores are never KPIs. Buckets are direction-only ("Trending down / Steady / Trending up").
+- **Never call team data "anonymous" or "anonymized".** The promise is: *"Team member names are never shared with company leadership."*
+- **`client/src/lib/theme.ts` is the design-token source of truth.** Scores use the monochromatic violet ramp in `client/src/lib/scores.ts`. No red/green/amber by score.
+- **Sensitive data stays server-side.** PII is not yet field-encrypted (P1 backlog with a plan in the audit); never add new plaintext PII columns without raising it.
 
----
+## Locked pricing (2026-11-11) — replaces every earlier tier
 
-## Project Structure
+| Item | Price | Billed to |
+|---|---|---|
+| Leader license (1 leader + 5 team members) | $5.99/mo, **first 90 days free** | License owner |
+| Extra team member (beyond 5) | $1.99/mo each | License owner |
+| Company Dashboard | $1.99/mo per team member on linked teams | Company |
+| Company logins | 3 included (admin counts), $2.99/mo each extra | Company |
+| Team members | No access, ever | — |
 
-```
-tenly/
-├── client/                         # React + Vite + TypeScript
-│   ├── .env.production             # VITE_API_URL for production
-│   ├── vercel.json
-│   └── src/
-│       ├── api/
-│       │   ├── auth.ts             # login, register, me, refresh, logout
-│       │   ├── billing.ts          # getPlanStatus, createCheckoutSession (post-auth upgrade)
-│       │   ├── client.ts           # Axios instance (base URL + interceptors)
-│       │   ├── invites.ts          # createInvite
-│       │   ├── stripe.ts           # createPreAuthCheckoutSession, fetchPreAuthSession
-│       │   └── teams.ts            # getAllTeams, getCompanyStats, getCompanyManagers, patchTeam
-│       ├── components/
-│       │   ├── Layout.tsx
-│       │   ├── Navbar.tsx
-│       │   ├── PlanModal.tsx       # Shows all plan tiers, handles post-auth upgrade
-│       │   ├── ProtectedRoute.tsx
-│       │   └── UpgradeModal.tsx    # Shown when member limit hit; triggers Stripe checkout
-│       ├── context/
-│       │   └── AuthContext.tsx
-│       ├── lib/
-│       │   ├── scores.ts           # Score color/label helpers
-│       │   └── theme.ts            # Dark purple design system tokens
-│       └── pages/
-│           ├── BillingSuccess.tsx
-│           ├── CreatorDashboard.tsx   # Company admin: teams, invites, stats (creator role)
-│           ├── ExecutiveDashboard.tsx # Company-wide read-only view (executive role)
-│           ├── InviteAccept.tsx       # Token-based invite acceptance
-│           ├── LogScore.tsx           # Log a happiness entry
-│           ├── Login.tsx / Register.tsx / SetupCompany.tsx
-│           ├── ManagerDashboard.tsx / TeamDashboard.tsx
-│           ├── MemberDashboard.tsx    # Per-member score history + trend
-│           ├── TeamRoster.tsx
-│           └── WeeklyDigest.tsx
-├── server/
-│   ├── .env                        # Local dev secrets (never commit real values)
-│   ├── render.yaml                 # Render deployment config
-│   └── src/
-│       ├── index.ts                # Express app entrypoint
-│       ├── controllers/
-│       │   ├── authController.ts   # register, registerCreator, login, logout, refresh, me
-│       │   ├── billingController.ts# getPlanStatus, createCheckout (post-auth)
-│       │   ├── entryController.ts  # Log + retrieve happiness entries
-│       │   ├── inviteController.ts # createInvite, getInvite, acceptInvite
-│       │   ├── memberController.ts # addMember, archiveMember (enforces member limits)
-│       │   ├── stripeController.ts # Pre-auth checkout, session retrieval, pre-auth webhook
-│       │   └── teamController.ts   # CRUD for teams, company stats, managers
-│       ├── middleware/
-│       │   ├── auth.ts             # requireAuth, requireRole
-│       │   ├── errorHandler.ts
-│       │   ├── rateLimiter.ts
-│       │   └── validate.ts         # Zod schema validation middleware
-│       ├── routes/
-│       │   ├── auth.ts             # /api/auth/*
-│       │   ├── billing.ts          # /api/billing/* (plan status, post-auth checkout, webhook)
-│       │   ├── executive.ts        # /api/company/* (executive-only read)
-│       │   ├── invites.ts          # /api/invites/*
-│       │   ├── stripe.ts           # /api/stripe/* (pre-auth checkout, session, webhook)
-│       │   └── teams.ts            # /api/teams/* (team + member + entry management)
-│       ├── services/
-│       │   ├── emailService.ts     # sendInviteEmail, sendWeeklyDigest
-│       │   ├── schedulerService.ts # node-cron weekly digest job
-│       │   ├── stripeService.ts    # Stripe client, PRICE_IDS, checkout + webhook helpers
-│       │   └── trendService.ts     # calculateTrend (recentAvg, trend direction)
-│       └── types/
-│           └── index.ts            # AuthPayload, AuthRequest
-├── server/prisma/
-│   ├── schema.prisma               # 6 models: Company, User, Team, TeamMember, HappinessEntry, RefreshToken, Invite
-│   ├── seed.ts                     # Acme Corp demo data (3 teams, 11 members, 90 days)
-│   ├── demo-seed.ts                # (present, purpose TBD)
-│   └── migrations/                 # Prisma migration history
-├── docs/superpowers/plans/         # Implementation plans
-├── BRIEFS/                         # Project status briefs
-├── tenly-video/                    # Remotion video project (separate from main app)
-├── marketing/                      # Static marketing page
-├── docker-compose.yml              # Local Postgres + app setup
-├── .env.example                    # Template for server/.env
-└── README.md
-```
+- The leader is the only license. A company buying for 5 leaders buys 5 licenses. **The leader owns the license**; `License.paid_by_company_id` records a company payer and the license reverts to the leader if the company leaves.
+- No team size cap. The roster shows a gentle, non-blocking note past 10 members.
+- **Billing is OFF** (`BILLING_ENABLED=false`, `VITE_BILLING_ENABLED=false`). Every leader is in the 90-day free period, recorded in `License.trial_ends_at`. Existing leaders: 2026-11-11 → 2027-02-09. Billing (prompt 3) must be live before 2027-02-09.
+- Founder/comp accounts have `License.billing_exempt = true` and are excluded from billing and revenue.
+- The old Plan/Tier enums, `MEMBER_LIMITS`, PlanModal/UpgradeModal/SetupCompany and both Stripe checkout flows still exist in code but are unreachable behind the flag. They are retired, not a reference.
+
+## Locked Company Dashboard rules
+
+- Company health, never leader performance. Read-only.
+- Shows: company average + trend line; per-team average + trend line + participation rate, **by team name**.
+- Never shows: team member names or identifiers, individual scores, notes, or the leader's name next to team numbers. **Enforced server-side**: company roles receive pre-aggregated data only (`GET /api/company/overview`, `server/src/controllers/companyController.ts`). Tests in `server/src/__tests__/authz.test.ts` fail if a member name, note or leader email appears in the payload.
+- No minimum team size. Teams alphabetical. No sort-by-score, ranking, leaderboard, lowest/highest callouts, red/green team colouring, or alerts about a team.
+- (Prompt 3) Teams link to a company by a unique non-guessable team code; the company admin enters it, the **leader approves**, the leader can unlink or regenerate. Linking never moves license ownership.
 
 ---
 
 ## Roles
 
-| Role        | Access                                                              |
-|-------------|---------------------------------------------------------------------|
-| `manager`   | Own teams only — log scores, roster, member dashboards             |
-| `executive` | Company-wide read-only — all teams, aggregate scores               |
-| `creator`   | Company admin — create/rename teams, invite managers, company stats |
+| Role (DB) | UI word | Access |
+|---|---|---|
+| `manager` | Leader | Own teams only: roster, log scores, member story, digest |
+| `creator` | Company admin | Everything a leader has for their own teams, plus: create/rename teams, assign leaders, invite leaders, company stats, Company Dashboard |
+| `executive` | Company viewer | Company Dashboard only (aggregates). 403 on every member-level route |
 
-The `creator` role is created via the pre-auth Stripe flow (`/setup-company` → payment → `/register`). Regular managers register directly or via invite link.
-
----
-
-## Two Stripe Flows
-
-**Pre-auth flow** (new company onboarding):
-`/setup-company` → `POST /api/stripe/create-checkout-session` → Stripe checkout → `/register?session_id=...` → `POST /api/auth/register-creator`
-
-**Post-auth flow** (upgrade after account creation):
-PlanModal / UpgradeModal → `POST /api/billing/checkout` → Stripe checkout → `/billing/success?session_id=...`
-
-Webhooks:
-- `/api/billing/webhook` — the one endpoint to register in Stripe. Updates `Company.plan` on checkout and subscription events for both flows, and downgrades to FREE on cancellation.
-- `/api/stripe/webhook` — optional. Hydrates user Stripe fields on pre-auth checkout completion. Registration already stores the Stripe IDs on the company.
-
-Both webhook routes require raw body (configured before `express.json()` in `index.ts`).
+Self-serve registration always creates a new company (a known company UUID is never a way in). Leaders join an existing company only via invite.
 
 ---
 
-## Key Files
+## Database safety — non-negotiable
 
-| File | Purpose |
-|------|---------|
-| `server/.env` | Local dev secrets — JWT, DB, Stripe, SMTP |
-| `server/prisma/schema.prisma` | Source of truth for DB schema and enums |
-| `server/src/services/stripeService.ts` | Stripe client, PRICE_IDS map, all Stripe helpers |
-| `server/src/controllers/billingController.ts` | Plan status and upgrade checkout |
-| `server/src/controllers/authController.ts` | `mapStripeTierToDb` maps Stripe session tier → DB plan |
-| `client/src/lib/theme.ts` | All design tokens (colors, spacing) — never hardcode colors |
-| `client/src/api/client.ts` | Axios base instance with auth interceptors |
+Production has real users. `server/.env` points at a **local** database; the production URL lives only in `server/.env.production.local` (git-ignored) and is used for explicit backup/baseline commands.
+
+- **Never** run `prisma migrate reset`, `db push --force-reset`, `--accept-data-loss`, any seed, or any wipe against production. `prisma/seed.ts` and `prisma/wipe.ts` refuse hosted URLs.
+- Migrations are created locally against a throwaway DB and are **additive and backward-compatible only**: no drops, no renames, no type changes. Generate with `prisma migrate diff --from-url <db pushed with HEAD schema> --to-schema-datamodel prisma/schema.prisma --script`, then prove it with a second diff that comes back empty.
+- Production applies migrations with `prisma migrate deploy` only, as the Render **pre-deploy command**. Start command is exactly `node dist/index.js`.
+- Before any production migration: `pg_dump` the live DB and prove it restores (row counts match). Last verified backup: `C:\Users\bcrim\tenly-backups\tenly-prod-2026-11-11.dump` (pg_dump 18.6; prod is PostgreSQL 18.6).
+- Migration history: `20260305000000_init` and `20260510000000_init_complete` overlap, so `migrate deploy` cannot build a **fresh** database from history; use `prisma db push` for local throwaway DBs. Production's `_prisma_migrations` already records all three as applied (failed attempts are marked rolled back), so `migrate deploy` applies only new migrations there. Squashing is P2.
+- No secrets in code. Env vars only. Keep `.env.example` current.
+
+### Local Postgres (no admin rights needed)
+Portable binaries live in `C:\Users\bcrim\pg17` (port 5432: `tenly_dev`, `tenly_test`) and `C:\Users\bcrim\pg18` (port 5433: `tenly_restore`, the restored prod copy). Start: `C:\Users\bcrim\pg17\pgsql\bin\pg_ctl -D C:\Users\bcrim\pg17\data -o "-p 5432" start` (same pattern for pg18 with `-p 5433`). User `tenly`, trust auth, local only.
 
 ---
 
-## Dev Commands
+## Tech stack
 
-### Server
-```bash
-cd server
-npm install
-npm run dev              # ts-node-dev watch mode on port 3001
-npm run build            # tsc → dist/
-npm start                # node dist/index.js
-npx prisma studio        # DB GUI
-npx prisma migrate dev   # create + apply migration
-npm run db:seed          # seed with Acme Corp demo data
+| Layer | Technology |
+|---|---|
+| Frontend | React 18 + TypeScript + Vite + Tailwind + Recharts, TanStack Query, Sentry (no-op without `VITE_SENTRY_DSN`) |
+| Backend | Node 24 + Express 4 + TypeScript, helmet, compression, express-rate-limit, Sentry (no-op without `SENTRY_DSN`) |
+| Database | PostgreSQL 18 (Render) + Prisma 5, single client in `server/src/lib/prisma.ts` |
+| Auth | JWT access (15 min) + rotating refresh (7 days), httpOnly `secure; sameSite=none` cookies |
+| Email | Nodemailer — console transport locally; SMTP creds still to be set in prod |
+| Scheduler | node-cron weekly digest, Monday 7 AM ET |
+| Payments | Stripe (code present, gated off) |
+| Tests | vitest + supertest against `tenly_test` (`server/.env.test`) |
+| Deploy | Backend → Render (`server/render.yaml`), Frontend → Vercel (`client/`) |
+
+## Project structure (what matters)
+
+```
+server/src/
+  app.ts                      createApp(): middleware, routes (testable, no listen)
+  index.ts                    boot, Sentry init, graceful shutdown
+  lib/prisma.ts               THE Prisma client
+  lib/config.ts               BILLING_ENABLED, CORS_ORIGINS, CLIENT_URL
+  lib/query.ts                bounded ?days= parsing
+  lib/sentry.ts
+  middleware/                 auth (requireAuth/requireRole), billingEnabled, rateLimiter, validate (Zod), errorHandler
+  routes/                     auth, teams, executive (/api/company), billing, stripe, invites
+  controllers/                authController (register creates company+team+License), companyController (aggregates),
+                              entryController (ownership via findOwnedMember), memberController, teamController, inviteController,
+                              billingController + stripeController (retired flows, gated)
+  services/                   emailService, schedulerService, stripeService, trendService
+  __tests__/                  authz.test.ts (leaks), hardening.test.ts (CORS/headers/health/billing gate), rateLimit.test.ts
+server/prisma/
+  schema.prisma               Company, User, Team, TeamMember, HappinessEntry, RefreshToken, Invite, License
+  migrations/20261111000000_license_and_indexes
+  seed.ts / wipe.ts           local only; refuse hosted DBs
+server/scripts/
+  backfill-licenses.ts        dry-run by default; CONFIRM=yes to apply; FOUNDER_EMAILS=...
+  stripe-orphan-sessions.ts   read-only list of paid sessions with no company
+client/src/
+  App.tsx                     routes; /company (executive+creator), /executive → /company; checkout routes only if VITE_BILLING_ENABLED
+  lib/billing.ts              BILLING_ENABLED, LOCKED_PRICING
+  lib/theme.ts, lib/scores.ts tokens + violet ramp
+  components/                 Navbar (free-period badge → PricingModal), PricingModal, ErrorBoundary, PlanModal/UpgradeModal (retired)
+  pages/                      CompanyDashboard, TeamDashboard, TeamRoster, LogScore, MemberDashboard (leader's view), WeeklyDigest,
+                              CreatorDashboard, Login, Register, InviteAccept, SetupCompany/BillingSuccess (retired)
+marketing/index.html          static site; pricing section matches the locked table
 ```
 
-### Client
+## Dev commands
+
 ```bash
-cd client
-npm install
-npm run dev              # Vite dev server on port 5173
-npm run build            # tsc + vite build → dist/
+# server
+cd server && npm install
+npm run dev            # tsx watch, port 3001, DB = tenly_dev
+npm test               # vitest against tenly_test (start local Postgres first)
+npm run typecheck
+npm run build && npm start
+npm run db:seed:local  # local only
+# client
+cd client && npm install && npm run dev   # 5173
+npm run build                              # tsc + vite
 ```
 
-### Docker (local Postgres)
-```bash
-docker-compose up -d
-```
+## Environment variables
 
----
-
-## Environment Variables
-
-### `server/.env` (local dev)
-
-| Variable               | Used By                  | Note                                     |
-|------------------------|--------------------------|------------------------------------------|
-| `DATABASE_URL`         | Prisma                   | Postgres connection string               |
-| `JWT_SECRET`           | auth middleware, controllers | Access token signing — **not** JWT_ACCESS_SECRET |
-| `JWT_REFRESH_SECRET`   | authController           | Refresh token signing                    |
-| `JWT_ACCESS_EXPIRY`    | (unused in code)         | Code hardcodes '15m'                     |
-| `JWT_REFRESH_EXPIRY`   | (unused in code)         | Code hardcodes '7d'                      |
-| `PORT`                 | Express                  | Default 3000; dev overrides to 3001      |
-| `NODE_ENV`             | General                  | 'development' or 'production'            |
-| `CLIENT_URL`           | CORS, redirect URLs      | Dev: http://localhost:5173               |
-| `EMAIL_TRANSPORT`      | emailService             | 'console' (dev) or 'smtp' (prod)        |
-| `SMTP_HOST`            | emailService             | Only if EMAIL_TRANSPORT=smtp             |
-| `SMTP_PORT`            | emailService             | Default 587                              |
-| `SMTP_USER`            | emailService             | SMTP auth username                       |
-| `SMTP_PASS`            | emailService             | SMTP auth password                       |
-| `EMAIL_FROM`           | emailService             | Default: noreply@tenly.app               |
-| `STRIPE_SECRET_KEY`    | stripeService            | sk_test_... or sk_live_...               |
-| `STRIPE_WEBHOOK_SECRET`| stripeService, stripeController | whsec_... from Stripe CLI or Dashboard |
-| `STRIPE_SOLO_PRICE_ID` | stripeService PRICE_IDS  | price_... from Stripe Dashboard          |
-| `STRIPE_GROWTH_PRICE_ID` | stripeService PRICE_IDS | price_... from Stripe Dashboard (Align)  |
-| `STRIPE_PREAUTH_WEBHOOK_SECRET` | stripeController | Optional. Only if `/api/stripe/webhook` is registered in Stripe as a second endpoint |
-
-### `client/.env.production` (Vercel)
-
-| Variable       | Value                          |
-|----------------|--------------------------------|
-| `VITE_API_URL` | https://tenly.onrender.com     |
-
----
+Server: `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `NODE_ENV`, `PORT`, `CORS_ORIGINS` (exact, comma-separated), `CLIENT_URL`, `BILLING_ENABLED`, `EMAIL_TRANSPORT` (+ `SMTP_*`, `EMAIL_FROM`), `SENTRY_DSN`, `STRIPE_SECRET_KEY` (required at boot), `STRIPE_WEBHOOK_SECRET`.
+Client (build-time): `VITE_API_URL`, `VITE_BILLING_ENABLED`, `VITE_SENTRY_DSN`.
+Full template: `.env.example`.
 
 ## Deployment
 
-### Backend → Render
-- Service name: `tenly-api`
-- Root dir: `server/`
-- Build: `npm install --include=dev && npx prisma generate && npm run build`
-- Start: `node dist/index.js`
-- Start: `npx prisma db push --skip-generate && node dist/index.js`. Never add `--force-reset` or the seed here: it wipes production data on every start.
-- Migration history under `prisma/migrations` has two overlapping init migrations, so `prisma migrate deploy` does not work on a fresh database until they are squashed.
-- Env vars set in Render Dashboard (see `render.yaml` for the full list)
+- **Deploy branch: `main`.** `master` is retired (kept until after launch, then deleted). Never push to both.
+- Backend → Render service `tenly-api`, root `server/`. Build `npm ci --include=dev && npx prisma generate && npm run build`; pre-deploy `npx prisma migrate deploy`; start `node dist/index.js`; health `/health` (checks the DB; 503 when it can't).
+- Frontend → Vercel, root `client/`, build `npm run build`, output `dist/`.
+- Domains: app at `app.tenly.us` (DNS/env to be confirmed by owner), API at `tenly.onrender.com`, marketing at `tenly.us`.
 
-### Frontend → Vercel
-- Root dir: `client/`
-- Build command: `npm run build`
-- Output dir: `dist/`
-- Env var: `VITE_API_URL=https://tenly.onrender.com`
+## Brand / vocabulary
 
-Live URLs:
-- Frontend: https://tenly-xi.vercel.app
-- Backend: https://tenly.onrender.com
-
----
-
-## Current State / Active Work
-
-**Read `BRIEFS/TENLY_STATUS.md` before doing anything.** It is the source of truth for what is built, what is on which branch, and what blocks launch. Update it at the end of every working session, in the same commit as the work.
-
-The pricing reconciliation plan (`docs/superpowers/plans/2026-05-16-pricing-tier-reconciliation.md`) is implemented on `feat/launch-pricing`. It is kept for reference only.
-
----
-
-## Seed Data
-
-Demo company: **Acme Corp**
-
-| Role      | Email               | Password |
-|-----------|---------------------|----------|
-| Executive | exec@acme.com       | password |
-| Creator   | manager1@acme.com   | password |
-| Manager   | manager2@acme.com   | password |
-| Manager   | manager3@acme.com   | password |
-
-Notable members: Bob Nguyen (↓ downward trend), Frank Torres (↑ upward trend)
-
----
-
-## Brand / Vocabulary
-
-- "picture" not "dashboard" (in copy)
-- "story" not "history"
-- "signals" not "data"
-- Score range: 1–10, logged by leader, never by employee
-- The score creates a shared language — "What's your Tenly score?" vs "How are you doing?"
+"picture" not "dashboard" in copy · "story" not "history" · "signals" not "data" · score 1–10, logged by the leader, never by the employee · "What's your Tenly score?" is the shared language.
