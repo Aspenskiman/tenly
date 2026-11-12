@@ -1,19 +1,22 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import {
-  stripe,
+  getStripe,
+  isStripeConfigured,
   createPreAuthCheckoutSession,
   getPreAuthSession,
 } from '../services/stripeService.js';
+import { PAID_PLAN_KEYS, PaidPlanKey } from '../lib/plans.js';
 
-const prisma = new PrismaClient();
 
 export async function createPreAuthCheckout(req: Request, res: Response): Promise<void> {
   try {
-    const { tier } = req.body as { tier: string };
+    const { plan } = req.body as { plan: string };
 
-    if (tier !== 'growth' && tier !== 'team') {
-      res.status(400).json({ error: 'tier must be "growth" or "team"' });
+    if (!PAID_PLAN_KEYS.includes(plan as PaidPlanKey)) {
+      res.status(400).json({
+        error: `plan must be one of: ${PAID_PLAN_KEYS.join(', ')}`,
+      });
       return;
     }
 
@@ -23,7 +26,7 @@ export async function createPreAuthCheckout(req: Request, res: Response): Promis
       'https://tenly-five.vercel.app';
 
     const session = await createPreAuthCheckoutSession({
-      tier: tier as 'growth' | 'team',
+      plan: plan as PaidPlanKey,
       origin,
     });
 
@@ -54,6 +57,10 @@ export async function getSession(req: Request, res: Response): Promise<void> {
 }
 
 export async function handlePreAuthWebhook(req: Request, res: Response): Promise<void> {
+  if (!isStripeConfigured()) {
+    res.status(503).json({ error: 'Stripe is not configured' });
+    return;
+  }
   const sig = req.headers['stripe-signature'] as string;
   if (!sig) {
     res.status(400).json({ error: 'Missing stripe-signature header' });
@@ -62,10 +69,13 @@ export async function handlePreAuthWebhook(req: Request, res: Response): Promise
 
   let event: any;
   try {
-    event = stripe.webhooks.constructEvent(
+    event = getStripe().webhooks.constructEvent(
       req.body as Buffer,
       sig,
-      process.env.STRIPE_WEBHOOK_SECRET!
+      // Stripe issues one signing secret per endpoint. This endpoint is optional
+      // now that registration stores the Stripe IDs itself; if it is registered
+      // in Stripe, give it its own secret.
+      (process.env.STRIPE_PREAUTH_WEBHOOK_SECRET ?? process.env.STRIPE_WEBHOOK_SECRET)!
     );
   } catch (err: any) {
     console.error('[Stripe pre-auth webhook] Signature verification failed:', err.message);

@@ -1,20 +1,24 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireBillingEnabled } from '../middleware/billingEnabled.js';
+import { checkoutLimiter } from '../middleware/rateLimiter.js';
 import { getPlanStatus, createCheckout } from '../controllers/billingController.js';
-import { handleWebhook } from '../services/stripeService.js';
+import { handleWebhook, isStripeConfigured } from '../services/stripeService.js';
 
 const router = Router();
 
-// Plan status — any authenticated user
 router.get('/plan', requireAuth, getPlanStatus);
 
-// Create Stripe checkout session
-router.post('/checkout', requireAuth, requireRole('manager'), createCheckout);
+// Unreachable until BILLING_ENABLED=true (prompt 3 ships the new model).
+router.post('/checkout', requireBillingEnabled, checkoutLimiter, requireAuth, requireRole('manager', 'creator'), createCheckout);
 
-// Stripe webhook — raw body required (registered before express.json())
 router.post(
   '/webhook',
   async (req: Request, res: Response) => {
+    if (!isStripeConfigured()) {
+      res.status(503).json({ error: 'Stripe is not configured' });
+      return;
+    }
     const sig = req.headers['stripe-signature'] as string;
     if (!sig) {
       res.status(400).json({ error: 'Missing stripe-signature header' });

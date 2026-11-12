@@ -2,6 +2,14 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+// Safety: these scripts delete data. Refuse to run against anything that
+// looks like production. See CLAUDE.md "Database safety".
+const dbUrl = process.env.DATABASE_URL ?? '';
+if (process.env.NODE_ENV === 'production' || /render.com|neon.tech|supabase.co|amazonaws.com/i.test(dbUrl)) {
+  console.error('Refusing to run: DATABASE_URL points at a hosted/production database.');
+  process.exit(1);
+}
+
 async function wipe() {
   console.log('Wiping database...');
 

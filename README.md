@@ -6,7 +6,7 @@
 
 | Service | URL |
 |---------|-----|
-| **Frontend** | https://tenly-xi.vercel.app |
+| **Frontend** | https://tenly-five.vercel.app |
 | **Backend API** | https://tenly.onrender.com |
 
 **Demo credentials** (seed data included):
@@ -177,7 +177,7 @@ tenly/
 2. Set build command: `npm install && npx prisma generate && npm run build`
 3. Set start command: `npm start`
 4. Add env vars (DATABASE_URL, JWT_SECRET, JWT_REFRESH_SECRET, NODE_ENV=production, CLIENT_URL)
-5. After first deploy: run `npx prisma migrate deploy && npm run db:seed`
+5. Schema changes run automatically as the Render pre-deploy command (`npx prisma migrate deploy`). Never seed or `db push` production.
 
 ### Frontend → Vercel
 1. Connect GitHub repo, set root to `client/`

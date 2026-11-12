@@ -1,12 +1,15 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+type Role = 'manager' | 'executive' | 'creator';
+
 interface Props {
   children: React.ReactNode;
-  role?: 'manager' | 'executive' | 'creator';
+  role?: Role;
+  roles?: Role[];
 }
 
-export default function ProtectedRoute({ children, role }: Props) {
+export default function ProtectedRoute({ children, role, roles }: Props) {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -19,13 +22,15 @@ export default function ProtectedRoute({ children, role }: Props) {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  const hasAccess = !role
-    || user.role === role
-    || (role === 'manager' && user.role === 'creator')
-    || (role === 'creator' && user.role === 'creator');
+  const allowed = roles ?? (role ? [role] : null);
+  // A creator is also a leader of their own teams.
+  const hasAccess =
+    !allowed ||
+    allowed.includes(user.role) ||
+    (allowed.includes('manager') && user.role === 'creator');
 
   if (!hasAccess) {
-    if (user.role === 'executive') return <Navigate to="/executive" replace />;
+    if (user.role === 'executive') return <Navigate to="/company" replace />;
     if (user.role === 'creator') return <Navigate to="/creator-dashboard" replace />;
     return <Navigate to="/dashboard" replace />;
   }

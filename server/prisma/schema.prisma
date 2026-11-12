@@ -16,16 +16,55 @@ enum Role {
 enum Plan {
   FREE
   SOLO
+  GROWTH
   TEAM
-  COMPANY
+  COMPANY // legacy, unused. Kept so `prisma db push` never has to drop an enum value.
   ENTERPRISE
+  ENTERPRISE_PLUS
 }
 
 enum Tier {
   free
   solo
+  growth
   team
   enterprise
+  enterprise_plus
+}
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  canceled
+  incomplete
+}
+
+// One license per leader. The leader owns it; paid_by_company_id records a
+// company payer and, if the company leaves, the license reverts to the leader.
+// Added 2026-11-11 (free-period groundwork). Stripe fields are filled in by
+// the billing build (prompt 3).
+model License {
+  id                       String             @id @default(uuid())
+  owner_user_id            String             @unique
+  paid_by_company_id       String?
+  stripe_customer_id       String?
+  stripe_subscription_id   String?            @unique
+  stripe_item_base         String?
+  stripe_item_extra_member String?
+  status                   SubscriptionStatus @default(trialing)
+  trial_started_at         DateTime           @default(now())
+  trial_ends_at            DateTime
+  included_members         Int                @default(5)
+  billing_exempt           Boolean            @default(false)
+  current_period_end       DateTime?
+  created_at               DateTime           @default(now())
+  updated_at               DateTime           @updatedAt
+  owner                    User               @relation(fields: [owner_user_id], references: [id])
+  paid_by                  Company?           @relation("CompanyPaidLicenses", fields: [paid_by_company_id], references: [id])
+
+  @@index([paid_by_company_id])
+  @@index([trial_ends_at])
 }
 
 model Company {
@@ -41,6 +80,9 @@ model Company {
   created_by             User?     @relation("CompanyCreatedBy", fields: [created_by_user_id], references: [id])
   teams                  Team[]
   invites                Invite[]
+  paid_licenses          License[] @relation("CompanyPaidLicenses")
+
+  @@index([stripe_subscription_id])
 }
 
 model User {
@@ -59,6 +101,9 @@ model User {
   created_teams          Team[]           @relation("TeamCreatedBy")
   logged_entries         HappinessEntry[]
   refresh_tokens         RefreshToken[]
+  license                License?
+
+  @@index([company_id])
 }
 
 model Team {
@@ -73,6 +118,9 @@ model Team {
   created_by         User?        @relation("TeamCreatedBy", fields: [created_by_user_id], references: [id])
   members            TeamMember[]
   invites            Invite[]
+
+  @@index([company_id])
+  @@index([manager_id])
 }
 
 model TeamMember {
@@ -84,6 +132,8 @@ model TeamMember {
   archived_at DateTime?
   team        Team             @relation(fields: [team_id], references: [id])
   entries     HappinessEntry[]
+
+  @@index([team_id, archived_at])
 }
 
 model HappinessEntry {
@@ -96,6 +146,9 @@ model HappinessEntry {
   created_at        DateTime   @default(now())
   team_member       TeamMember @relation(fields: [team_member_id], references: [id])
   logged_by         User       @relation(fields: [logged_by_user_id], references: [id])
+
+  @@index([team_member_id, interaction_date])
+  @@index([logged_by_user_id])
 }
 
 model RefreshToken {
@@ -105,6 +158,9 @@ model RefreshToken {
   expires_at DateTime
   created_at DateTime @default(now())
   user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([expires_at])
 }
 
 model Invite {
@@ -117,4 +173,8 @@ model Invite {
   created_at  DateTime  @default(now())
   company     Company   @relation(fields: [company_id], references: [id])
   team        Team?     @relation(fields: [team_id], references: [id])
+
+  @@index([company_id])
+  @@index([team_id])
+  @@index([email, team_id])
 }

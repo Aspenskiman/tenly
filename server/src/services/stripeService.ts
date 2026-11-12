@@ -1,13 +1,43 @@
 import Stripe from 'stripe';
-import { PrismaClient, Plan } from '@prisma/client';
+import { Plan } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
+import type { PaidPlanKey } from '../lib/plans.js';
+import { stripeSecretKey } from '../lib/config.js';
 
-const prisma = new PrismaClient();
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+// Lazy client: STRIPE_SECRET_KEY is optional while BILLING_ENABLED=false, so
+// nothing may construct a client at import time. Explicit timeout and
+// retries: the SDK default is an 80 s timeout, longer than Render's proxy allows.
+type StripeClient = InstanceType<typeof Stripe>;
+let client: StripeClient | null = null;
+export function getStripe(): StripeClient {
+  const key = stripeSecretKey();
+  if (!key) throw new StripeNotConfiguredError();
+  if (!client) client = new Stripe(key, { timeout: 20_000, maxNetworkRetries: 2 });
+  return client;
+}
 
-export const PRICE_IDS: Record<string, string> = {
-  SOLO: process.env.STRIPE_SOLO_PRICE_ID!,
-  TEAM: process.env.STRIPE_TEAM_PRICE_ID!,
+export class StripeNotConfiguredError extends Error {
+  constructor() {
+    super('Stripe is not configured: STRIPE_SECRET_KEY is not set');
+    this.name = 'StripeNotConfiguredError';
+  }
+}
+
+export function isStripeConfigured(): boolean {
+  return !!stripeSecretKey();
+}
+
+// One Stripe price per plan sold at launch. Both checkout flows use these.
+export const PRICE_IDS: Record<PaidPlanKey, string | undefined> = {
+  SOLO:   process.env.STRIPE_SOLO_PRICE_ID,
+  GROWTH: process.env.STRIPE_GROWTH_PRICE_ID,
+};
+
+// Fallback for the sign-up flow when a price ID is not configured (local dev).
+const PRE_AUTH_PRICES: Record<PaidPlanKey, { amount: number; name: string }> = {
+  SOLO:   { amount: 1500, name: 'Tenly Listen' },
+  GROWTH: { amount: 4900, name: 'Tenly Align' },
 };
 
 export async function createCheckoutSession({
@@ -18,7 +48,7 @@ export async function createCheckoutSession({
   cancelUrl,
 }: {
   companyId: string;
-  plan: 'SOLO' | 'TEAM';
+  plan: PaidPlanKey;
   managerId: string;
   successUrl: string;
   cancelUrl: string;
@@ -31,7 +61,7 @@ export async function createCheckoutSession({
 
   let customerId = company.stripe_customer_id ?? undefined;
   if (!customerId) {
-    const customer = await stripe.customers.create({
+    const customer = await getStripe().customers.create({
       metadata: { companyId, managerId },
     });
     customerId = customer.id;
@@ -41,7 +71,7 @@ export async function createCheckoutSession({
     });
   }
 
-  const session = await stripe.checkout.sessions.create({
+  const session = await getStripe().checkout.sessions.create({
     customer: customerId,
     mode: 'subscription',
     line_items: [{ price: priceId, quantity: 1 }],
@@ -62,7 +92,7 @@ export async function handleWebhook(payload: Buffer, signature: string) {
   let event: any;
 
   try {
-    event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
+    event = getStripe().webhooks.constructEvent(payload, signature, webhookSecret);
   } catch (err) {
     throw new Error(`Webhook signature verification failed: ${err}`);
   }
@@ -77,28 +107,51 @@ export async function handleWebhook(payload: Buffer, signature: string) {
     const plan = metadata.plan as Plan | undefined;
 
     if (companyId && plan && Object.values(Plan).includes(plan)) {
-      const subscriptionId: string =
-        event.type === 'checkout.session.completed'
-          ? String(obj.subscription)
-          : String(obj.id);
+      const isCheckout = event.type === 'checkout.session.completed';
+      const subscriptionId: string = isCheckout ? String(obj.subscription) : String(obj.id);
 
-      await prisma.company.update({
-        where: { id: companyId },
-        data: { plan, stripe_subscription_id: subscriptionId },
-      });
-      console.log(`[Stripe] Company ${companyId} upgraded to ${plan}`);
+      const company = await prisma.company.findUnique({ where: { id: companyId } });
+      const previousSubId = company?.stripe_subscription_id ?? null;
+
+      // An update event for a subscription the company has already moved off
+      // must not overwrite the current one.
+      const isStale = !isCheckout && previousSubId !== null && previousSubId !== subscriptionId;
+
+      if (company && !isStale) {
+        await prisma.company.update({
+          where: { id: companyId },
+          data: { plan, stripe_subscription_id: subscriptionId },
+        });
+        console.log(`[Stripe] Company ${companyId} set to ${plan}`);
+
+        // A plan change goes through a new checkout, which creates a second
+        // subscription. Cancel the old one so the customer is not billed twice.
+        if (isCheckout && previousSubId && previousSubId !== subscriptionId) {
+          try {
+            await getStripe().subscriptions.cancel(previousSubId, { prorate: true });
+            console.log(`[Stripe] Cancelled previous subscription ${previousSubId}`);
+          } catch (err) {
+            console.error(`[Stripe] Could not cancel previous subscription ${previousSubId}:`, err);
+          }
+        }
+      }
     }
   }
 
   if (event.type === 'customer.subscription.deleted') {
     const sub = event.data.object as Record<string, any>;
-    const companyId: string | undefined = (sub.metadata as Record<string, string>)?.companyId;
-    if (companyId) {
+    const metaCompanyId: string | undefined = (sub.metadata as Record<string, string>)?.companyId;
+    const company = metaCompanyId
+      ? await prisma.company.findUnique({ where: { id: metaCompanyId } })
+      : await prisma.company.findFirst({ where: { stripe_subscription_id: String(sub.id) } });
+
+    // Only downgrade when the cancelled subscription is the company's current one.
+    if (company && (!company.stripe_subscription_id || company.stripe_subscription_id === String(sub.id))) {
       await prisma.company.update({
-        where: { id: companyId },
-        data: { plan: Plan.FREE, stripe_subscription_id: null },
+        where: { id: company.id },
+        data: { plan: Plan.FREE, tier: 'free', stripe_subscription_id: null },
       });
-      console.log(`[Stripe] Company ${companyId} downgraded to FREE`);
+      console.log(`[Stripe] Company ${company.id} downgraded to FREE`);
     }
   }
 
@@ -106,38 +159,41 @@ export async function handleWebhook(payload: Buffer, signature: string) {
 }
 
 export async function createPreAuthCheckoutSession({
-  tier,
+  plan,
   origin,
 }: {
-  tier: 'growth' | 'team';
+  plan: PaidPlanKey;
   origin: string;
 }) {
-  const unitAmount = tier === 'growth' ? 4900 : 9900; // $49 / $99 in cents
-  const productName = tier === 'growth' ? 'Tenly Growth' : 'Tenly Team';
+  const priceId = PRICE_IDS[plan];
+  const { amount, name } = PRE_AUTH_PRICES[plan];
 
-  const session = await stripe.checkout.sessions.create({
+  const session = await getStripe().checkout.sessions.create({
     mode: 'subscription',
     line_items: [
-      {
-        price_data: {
-          currency: 'usd',
-          product_data: { name: productName },
-          unit_amount: unitAmount,
-          recurring: { interval: 'month' },
-        },
-        quantity: 1,
-      },
+      priceId
+        ? { price: priceId, quantity: 1 }
+        : {
+            price_data: {
+              currency: 'usd',
+              product_data: { name },
+              unit_amount: amount,
+              recurring: { interval: 'month' },
+            },
+            quantity: 1,
+          },
     ],
     success_url: `${origin}/register?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/setup-company`,
-    metadata: { tier },
+    metadata: { plan },
+    subscription_data: { metadata: { plan } },
   });
 
   return session;
 }
 
 export async function getPreAuthSession(sessionId: string) {
-  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  const session = await getStripe().checkout.sessions.retrieve(sessionId);
 
   const meta = session.metadata ?? {};
   const customerEmail =
@@ -146,7 +202,7 @@ export async function getPreAuthSession(sessionId: string) {
     '';
 
   return {
-    tier: meta.tier ?? '',
+    plan: meta.plan ?? '',
     customerEmail,
     paid: session.payment_status === 'paid',
   };

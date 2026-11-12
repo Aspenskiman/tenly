@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import Layout from '../components/Layout';
 import { getMyTeams, getTeamSummary, MemberWithTrend } from '../api/teams';
 import { scoreColor, trendArrow, trendColor } from '../lib/scores';
+import { theme } from '../lib/theme';
 
 function DigestMemberRow({ member }: { member: MemberWithTrend }) {
   const navigate = useNavigate();
@@ -99,16 +100,16 @@ export default function WeeklyDigest() {
         {/* All good state */}
         {needsAttention.length === 0 && doingWell.length === 0 && holdingSteady.length === 0 && members.length > 0 && (
           <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl p-6 text-center">
-            <p className="text-sm text-zinc-300 italic">Your team is in a good place this week.</p>
+            <p className="text-sm text-zinc-300 italic">Nothing has moved much this week.</p>
           </div>
         )}
 
-        {/* Needs Attention */}
+        {/* Trending down */}
         {needsAttention.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-orange-400" />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Needs Attention</p>
+              <div className="w-2 h-2 rounded-full" style={{ background: theme.accentLt }} />
+              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Trending down</p>
             </div>
             <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
               {needsAttention.map(m => <DigestMemberRow key={m.id} member={m} />)}
@@ -116,12 +117,12 @@ export default function WeeklyDigest() {
           </div>
         )}
 
-        {/* Holding Steady */}
+        {/* Steady */}
         {holdingSteady.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-zinc-500" />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Holding Steady</p>
+              <div className="w-2 h-2 rounded-full" style={{ background: theme.textMute }} />
+              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Steady</p>
             </div>
             <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
               {holdingSteady.map(m => <DigestMemberRow key={m.id} member={m} />)}
@@ -129,12 +130,12 @@ export default function WeeklyDigest() {
           </div>
         )}
 
-        {/* Doing Well */}
+        {/* Trending up */}
         {doingWell.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-violet-500" />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Doing Well</p>
+              <div className="w-2 h-2 rounded-full" style={{ background: theme.accent }} />
+              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Trending up</p>
             </div>
             <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
               {doingWell.map(m => <DigestMemberRow key={m.id} member={m} />)}

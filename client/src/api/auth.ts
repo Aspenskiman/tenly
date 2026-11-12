@@ -7,6 +7,8 @@ export interface User {
   role: 'manager' | 'executive' | 'creator';
   companyId: string;
   companyName?: string;
+  trialEndsAt?: string | null;
+  billingExempt?: boolean;
 }
 
 export interface RegisterCreatorPayload {

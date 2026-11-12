@@ -3,21 +3,33 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { z } from 'zod';
-import { PrismaClient, Tier, Plan } from '@prisma/client';
-import { stripe } from '../services/stripeService.js';
+import { Tier, Plan } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
+import { getStripe } from '../services/stripeService.js';
 import { AuthPayload, AuthRequest } from '../types/index.js';
+import { PLAN_TO_TIER } from '../lib/plans.js';
 
-const prisma = new PrismaClient();
 
 const ACCESS_EXPIRES = '15m';
 const REFRESH_EXPIRES_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+// Every new leader starts a 90-day free period (locked pricing, 2026-11-11).
+export const FREE_PERIOD_DAYS = 90;
+export function newTrial(): { trial_started_at: Date; trial_ends_at: Date } {
+  const start = new Date();
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + FREE_PERIOD_DAYS);
+  return { trial_started_at: start, trial_ends_at: end };
+}
+
+// Self-serve registration always creates a new company. Joining an existing
+// company happens only through an invite (companyId is deliberately not
+// accepted here: a known UUID must never be a way in).
 export const registerSchema = z.object({
   name: z.string().min(1).max(100),
   email: z.string().email(),
-  password: z.string().min(8),
+  password: z.string().min(8).max(128),
   companyName: z.string().min(1).max(200).optional(),
-  companyId: z.string().uuid().optional(),
 });
 
 export const loginSchema = z.object({
@@ -63,24 +75,42 @@ function clearTokenCookies(res: Response) {
   res.clearCookie('refresh_token', { path: '/api/auth/refresh' });
 }
 
-function mapStripeTierToDb(metaTier: string): { tier: Tier; plan: Plan } {
-  if (metaTier === 'growth') return { tier: Tier.team, plan: Plan.TEAM };
-  if (metaTier === 'team') return { tier: Tier.enterprise, plan: Plan.ENTERPRISE };
-  return { tier: Tier.free, plan: Plan.FREE };
+function mapPlanToDb(metaPlan: string): { tier: Tier; plan: Plan } {
+  const validPlans: Plan[] = [Plan.SOLO, Plan.GROWTH, Plan.TEAM, Plan.ENTERPRISE];
+  const p = validPlans.find(v => v === metaPlan);
+  if (!p) return { tier: Tier.free, plan: Plan.FREE };
+  return { tier: PLAN_TO_TIER[p] as Tier, plan: p };
 }
 
 export async function registerCreator(req: Request, res: Response): Promise<void> {
   try {
     const { name, email, password, companyName, teamName, sessionId } = req.body as z.infer<typeof registerCreatorSchema>;
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const session = await getStripe().checkout.sessions.retrieve(sessionId);
     if (session.payment_status !== 'paid') {
       res.status(402).json({ error: 'Payment not completed' });
       return;
     }
 
-    const metaTier = session.metadata?.tier ?? '';
-    const { tier, plan } = mapStripeTierToDb(metaTier);
+    const metaPlan = session.metadata?.plan ?? '';
+    const { tier, plan } = mapPlanToDb(metaPlan);
+
+    const stripeCustomerId =
+      typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null;
+    const stripeSubscriptionId =
+      typeof session.subscription === 'string' ? session.subscription : session.subscription?.id ?? null;
+
+    // One payment creates one company. Without this check the same
+    // session_id could be replayed to register more paid companies.
+    if (stripeSubscriptionId) {
+      const alreadyUsed = await prisma.company.findFirst({
+        where: { stripe_subscription_id: stripeSubscriptionId },
+      });
+      if (alreadyUsed) {
+        res.status(409).json({ error: 'This payment has already been used to create an account' });
+        return;
+      }
+    }
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -92,7 +122,13 @@ export async function registerCreator(req: Request, res: Response): Promise<void
 
     const { company, user, team } = await prisma.$transaction(async (tx) => {
       const company = await tx.company.create({
-        data: { name: companyName, tier, plan },
+        data: {
+          name: companyName,
+          tier,
+          plan,
+          stripe_customer_id: stripeCustomerId,
+          stripe_subscription_id: stripeSubscriptionId,
+        },
       });
 
       const user = await tx.user.create({
@@ -115,6 +151,18 @@ export async function registerCreator(req: Request, res: Response): Promise<void
 
       return { company, user, team };
     });
+
+    // Tag the subscription with the company so later webhook events
+    // (plan change, cancellation) can find it.
+    if (stripeSubscriptionId) {
+      try {
+        await getStripe().subscriptions.update(stripeSubscriptionId, {
+          metadata: { companyId: company.id, plan },
+        });
+      } catch (err) {
+        console.error('[registerCreator] Could not tag subscription with companyId:', err);
+      }
+    }
 
     const payload: AuthPayload = {
       userId: user.id,
@@ -150,7 +198,7 @@ export async function registerCreator(req: Request, res: Response): Promise<void
 
 export async function register(req: Request, res: Response): Promise<void> {
   try {
-    const { name, email, password, companyName, companyId } = req.body;
+    const { name, email, password, companyName } = req.body as z.infer<typeof registerSchema>;
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -159,37 +207,22 @@ export async function register(req: Request, res: Response): Promise<void> {
     }
 
     const password_hash = await bcrypt.hash(password, 10);
-    let resolvedCompanyId: string;
 
-    let userId: string;
-
-    if (companyId) {
-      const company = await prisma.company.findUnique({ where: { id: companyId } });
-      if (!company) {
-        res.status(404).json({ error: 'Company not found' });
-        return;
-      }
-      resolvedCompanyId = company.id;
-      const user = await prisma.user.create({
-        data: { company_id: resolvedCompanyId, name, email, password_hash, role: 'manager' },
+    // Create company + user + team + license atomically so no partial writes on failure
+    const defaultName = companyName?.trim() || `${name}'s Team`;
+    const result = await prisma.$transaction(async (tx) => {
+      const company = await tx.company.create({ data: { name: defaultName } });
+      const user = await tx.user.create({
+        data: { company_id: company.id, name, email, password_hash, role: 'manager' },
       });
-      userId = user.id;
-    } else {
-      // Create company + user + team atomically so no partial writes on failure
-      const defaultName = companyName?.trim() || `${name}'s Team`;
-      const result = await prisma.$transaction(async (tx) => {
-        const company = await tx.company.create({ data: { name: defaultName } });
-        const user = await tx.user.create({
-          data: { company_id: company.id, name, email, password_hash, role: 'manager' },
-        });
-        await tx.team.create({
-          data: { company_id: company.id, manager_id: user.id, created_by_user_id: user.id, name: defaultName },
-        });
-        return { companyId: company.id, userId: user.id };
+      await tx.team.create({
+        data: { company_id: company.id, manager_id: user.id, created_by_user_id: user.id, name: defaultName },
       });
-      resolvedCompanyId = result.companyId;
-      userId = result.userId;
-    }
+      await tx.license.create({ data: { owner_user_id: user.id, ...newTrial() } });
+      return { companyId: company.id, userId: user.id };
+    });
+    const resolvedCompanyId = result.companyId;
+    const userId = result.userId;
 
     const payload: AuthPayload = { userId, email, role: 'manager', companyId: resolvedCompanyId };
     const accessToken = makeAccessToken(payload);
@@ -335,13 +368,29 @@ export async function me(req: AuthRequest, res: Response): Promise<void> {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.userId },
-      select: { id: true, name: true, email: true, role: true, company_id: true, company: { select: { name: true } } },
+      select: {
+        id: true, name: true, email: true, role: true, company_id: true,
+        company: { select: { name: true } },
+        license: { select: { trial_ends_at: true, billing_exempt: true, status: true } },
+      },
     });
     if (!user) {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-    res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, companyId: user.company_id, companyName: user.company.name } });
+    res.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        companyId: user.company_id,
+        companyName: user.company.name,
+        trialEndsAt: user.license?.trial_ends_at ?? null,
+        billingExempt: user.license?.billing_exempt ?? false,
+        licenseStatus: user.license?.status ?? null,
+      },
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch user' });

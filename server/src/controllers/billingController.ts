@@ -1,11 +1,10 @@
 import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { AuthRequest } from '../types/index.js';
 import { createCheckoutSession } from '../services/stripeService.js';
+import { MEMBER_LIMITS, PAID_PLAN_KEYS, PaidPlanKey } from '../lib/plans.js';
+import { isBillingEnabled } from '../lib/config.js';
 
-const prisma = new PrismaClient();
-
-const FREE_MEMBER_LIMIT = 4;
 
 export async function getPlanStatus(req: AuthRequest, res: Response): Promise<void> {
   try {
@@ -20,7 +19,8 @@ export async function getPlanStatus(req: AuthRequest, res: Response): Promise<vo
     res.json({
       plan: company.plan,
       tier: company.tier,
-      memberLimit: company.plan === 'FREE' ? FREE_MEMBER_LIMIT : null,
+      memberLimit: MEMBER_LIMITS[company.plan] ?? null,
+      billingEnabled: isBillingEnabled(),
     });
   } catch (err) {
     console.error(err);
@@ -30,9 +30,9 @@ export async function getPlanStatus(req: AuthRequest, res: Response): Promise<vo
 
 export async function createCheckout(req: AuthRequest, res: Response): Promise<void> {
   try {
-    const { plan } = req.body as { plan: 'SOLO' | 'TEAM' };
-    if (!['SOLO', 'TEAM'].includes(plan)) {
-      res.status(400).json({ error: 'Invalid plan' });
+    const { plan } = req.body as { plan: PaidPlanKey };
+    if (!PAID_PLAN_KEYS.includes(plan)) {
+      res.status(400).json({ error: `Invalid plan. Must be one of: ${PAID_PLAN_KEYS.join(', ')}` });
       return;
     }
 

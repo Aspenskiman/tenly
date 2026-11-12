@@ -1,7 +1,8 @@
 import api from './client';
 
-export type Plan = 'FREE' | 'SOLO' | 'TEAM' | 'COMPANY' | 'ENTERPRISE';
-export type Tier = 'free' | 'solo' | 'team' | 'enterprise';
+export type Plan = 'FREE' | 'SOLO' | 'GROWTH' | 'TEAM' | 'ENTERPRISE' | 'ENTERPRISE_PLUS';
+export type Tier = 'free' | 'solo' | 'growth' | 'team' | 'enterprise' | 'enterprise_plus';
+export type PaidPlan = 'SOLO' | 'GROWTH';
 
 export interface PlanStatus {
   plan: Plan;
@@ -14,7 +15,7 @@ export async function getPlanStatus(): Promise<PlanStatus> {
   return res.data;
 }
 
-export async function createCheckoutSession(plan: 'SOLO' | 'TEAM'): Promise<{ url: string }> {
+export async function createCheckoutSession(plan: PaidPlan): Promise<{ url: string }> {
   const res = await api.post('/billing/checkout', { plan });
   return res.data;
 }

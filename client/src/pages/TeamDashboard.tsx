@@ -392,12 +392,12 @@ export default function TeamDashboard() {
           </div>
         )}
 
-        {/* Weekly digest sections */}
+        {/* Direction buckets: trend only, never a judgement of the score */}
         {leanIn.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-orange-400" />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Lean In</p>
+              <div className="w-2 h-2 rounded-full" style={{ background: theme.accentLt }} />
+              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Trending down</p>
             </div>
             <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
               {leanIn.map(m => <MemberRow key={m.id} member={m} />)}
@@ -408,8 +408,8 @@ export default function TeamDashboard() {
         {stable.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-zinc-500" />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Holding Steady</p>
+              <div className="w-2 h-2 rounded-full" style={{ background: theme.textMute }} />
+              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Steady</p>
             </div>
             <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
               {stable.map(m => <MemberRow key={m.id} member={m} />)}
@@ -420,8 +420,8 @@ export default function TeamDashboard() {
         {leanOut.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-violet-500" />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Doing Well</p>
+              <div className="w-2 h-2 rounded-full" style={{ background: theme.accent }} />
+              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Trending up</p>
             </div>
             <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
               {leanOut.map(m => <MemberRow key={m.id} member={m} />)}

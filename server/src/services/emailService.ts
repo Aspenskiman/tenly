@@ -1,5 +1,9 @@
 import nodemailer from 'nodemailer';
 
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+}
+
 let transporter: nodemailer.Transporter;
 
 function getTransporter() {
@@ -28,7 +32,7 @@ export interface DigestData {
   teamName: string;
   period: string;
   teamAvg: number;
-  membersAtRisk: Array<{ name: string; avg: number; trend: string }>;
+  trendingDown: Array<{ name: string; avg: number; trend: string }>;
 }
 
 export interface InviteData {
@@ -48,7 +52,7 @@ export async function sendInviteEmail(data: InviteData): Promise<void> {
     text: [
       `Hi,`,
       ``,
-      `${data.inviterName} has invited you to join ${data.companyName} on Tenly as a team manager.`,
+      `${data.inviterName} has invited you to lead a team at ${data.companyName} on Tenly.`,
       ``,
       `Accept your invitation here:`,
       data.inviteUrl,
@@ -70,22 +74,22 @@ export async function sendInviteEmail(data: InviteData): Promise<void> {
 export async function sendWeeklyDigest(data: DigestData): Promise<void> {
   const t = getTransporter();
 
-  const atRiskHtml =
-    data.membersAtRisk.length === 0
-      ? '<p>No members flagged this week. 🎉</p>'
-      : `<ul>${data.membersAtRisk.map((m) => `<li><strong>${m.name}</strong> — avg ${m.avg.toFixed(1)} (${m.trend})</li>`).join('')}</ul>`;
+  const trendingDownHtml =
+    data.trendingDown.length === 0
+      ? '<p>No one is trending down this week.</p>'
+      : `<ul>${data.trendingDown.map((m) => `<li><strong>${escapeHtml(m.name)}</strong> — recent average ${m.avg.toFixed(1)}</li>`).join('')}</ul>`;
 
   const info = await t.sendMail({
     from: process.env.EMAIL_FROM ?? 'noreply@tenly.app',
     to: data.managerEmail,
     subject: `Tenly Weekly Digest — ${data.teamName} (${data.period})`,
     html: `
-      <h2>Hi ${data.managerName},</h2>
-      <p>Here's your weekly Tenly digest for <strong>${data.teamName}</strong>.</p>
+      <h2>Hi ${escapeHtml(data.managerName)},</h2>
+      <p>Here's your weekly Tenly digest for <strong>${escapeHtml(data.teamName)}</strong>.</p>
       <p><strong>Team average score:</strong> ${data.teamAvg.toFixed(1)} / 10</p>
-      <h3>Members to check in with:</h3>
-      ${atRiskHtml}
-      <p style="color:#888;font-size:12px;">You're receiving this because you're a manager on Tenly.</p>
+      <h3>Trending down this week</h3>
+      ${trendingDownHtml}
+      <p style="color:#888;font-size:12px;">You're receiving this because you're a leader on Tenly.</p>
     `,
   });
 
@@ -93,6 +97,6 @@ export async function sendWeeklyDigest(data: DigestData): Promise<void> {
     console.log('[EMAIL] Weekly digest (console transport):');
     console.log(`  To: ${data.managerEmail}`);
     console.log(`  Team: ${data.teamName} | Avg: ${data.teamAvg.toFixed(1)}`);
-    console.log(`  At-risk: ${data.membersAtRisk.map((m) => m.name).join(', ') || 'none'}`);
+    console.log(`  Trending down: ${data.trendingDown.map((m) => m.name).join(', ') || 'none'}`);
   }
 }

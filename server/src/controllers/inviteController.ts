@@ -3,11 +3,11 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
 import { AuthPayload, AuthRequest } from '../types/index.js';
 import { sendInviteEmail } from '../services/emailService.js';
+import { newTrial } from './authController.js';
 
-const prisma = new PrismaClient();
 
 const ACCESS_EXPIRES = '15m';
 const REFRESH_EXPIRES_MS = 7 * 24 * 60 * 60 * 1000;
@@ -148,6 +148,8 @@ export async function acceptInvite(req: Request, res: Response): Promise<void> {
           role: 'manager',
         },
       });
+      // Invited leaders get their own license and free period too.
+      await tx.license.create({ data: { owner_user_id: user.id, ...newTrial() } });
 
       let team = invite.team;
       if (invite.team_id) {

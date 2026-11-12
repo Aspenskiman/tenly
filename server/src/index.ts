@@ -1,63 +1,52 @@
 import 'dotenv/config';
-import express from 'express';
-import cookieParser from 'cookie-parser';
-import cors from 'cors';
-import authRoutes from './routes/auth.js';
-import teamRoutes from './routes/teams.js';
-import executiveRoutes from './routes/executive.js';
-import billingRoutes from './routes/billing.js';
-import stripeRoutes from './routes/stripe.js';
-import inviteRoutes from './routes/invites.js';
-import { errorHandler } from './middleware/errorHandler.js';
+import { initSentry, captureException, flushSentry } from './lib/sentry.js';
+import { assertBillingConfig } from './lib/config.js';
+import { createApp } from './app.js';
+import { prisma } from './lib/prisma.js';
 import { startScheduler } from './services/schedulerService.js';
 
-const app = express();
+initSentry();
+assertBillingConfig();
+
 const PORT = process.env.PORT ?? 3000;
+const app = createApp();
 
-app.use(
-  cors({
-    origin: (origin, cb) => {
-      // Allow all vercel.app domains, localhost, and any configured CLIENT_URL
-      if (
-        !origin ||
-        origin.includes('vercel.app') ||
-        origin.includes('localhost') ||
-        origin.includes('render.com') ||
-        (process.env.CLIENT_URL && origin.startsWith(process.env.CLIENT_URL))
-      ) {
-        cb(null, true);
-      } else {
-        cb(new Error(`CORS blocked: ${origin}`));
-      }
-    },
-    credentials: true,
-  })
-);
-
-// Raw body required for Stripe webhook signature verification.
-// IMPORTANT: both entries must precede express.json() below.
-app.use('/api/billing/webhook', express.raw({ type: 'application/json' }));
-app.use('/api/stripe/webhook', express.raw({ type: 'application/json' }));
-
-app.use(express.json());
-app.use(cookieParser());
-
-// Health check
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-// API routes
-app.use('/api/auth', authRoutes);
-app.use('/api/teams', teamRoutes);
-app.use('/api/company', executiveRoutes);
-app.use('/api/billing', billingRoutes);
-app.use('/api/stripe', stripeRoutes);
-app.use('/api/invites', inviteRoutes);
-
-app.use(errorHandler);
-
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Tenly server running on port ${PORT}`);
   startScheduler();
+});
+
+// Graceful shutdown: stop taking connections, let in-flight requests finish
+// (10 s cap), close the DB pool, flush Sentry, exit.
+let shuttingDown = false;
+async function shutdown(signal: string, code = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[shutdown] ${signal} received`);
+  const forceExit = setTimeout(() => {
+    console.error('[shutdown] forced exit after 10s');
+    process.exit(1);
+  }, 10_000).unref();
+
+  server.close(async () => {
+    try {
+      await prisma.$disconnect();
+      await flushSentry();
+    } finally {
+      clearTimeout(forceExit);
+      process.exit(code);
+    }
+  });
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+  captureException(reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err);
+  captureException(err);
+  shutdown('uncaughtException', 1);
 });

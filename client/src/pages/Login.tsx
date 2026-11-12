@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { login } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { theme } from '../lib/theme';
+import { BILLING_ENABLED } from '../lib/billing';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -19,7 +20,7 @@ export default function Login() {
     try {
       const user = await login(email, password);
       setUser(user);
-      if (user.role === 'executive') navigate('/executive');
+      if (user.role === 'executive') navigate('/company');
       else if (user.role === 'creator') navigate('/creator-dashboard');
       else navigate('/dashboard');
     } catch {
@@ -98,7 +99,8 @@ export default function Login() {
           </p>
         </div>
 
-        {/* Setup new company entry point */}
+        {/* Retired checkout entry point: unreachable while billing is off */}
+        {BILLING_ENABLED && (<>
         <div className="flex items-center gap-3 my-5">
           <div className="flex-1 h-px" style={{ backgroundColor: theme.border }} />
           <span className="text-xs font-medium" style={{ color: theme.textMute }}>or</span>
@@ -124,6 +126,7 @@ export default function Login() {
         >
           Setup New Company →
         </button>
+        </>)}
 
       </div>
     </div>
