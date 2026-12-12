@@ -8,6 +8,8 @@ import {
   Team, MemberWithTrend,
 } from '../api/teams';
 import { scoreColor, trendArrow, trendColor, formatDate } from '../lib/scores';
+import { useAuth } from '../context/AuthContext';
+import { INCLUDED_MEMBERS, EXTRA_MEMBER_PRICE, extraMemberCost, formatTrialEnd } from '../lib/billing';
 
 function MemberRow({ member, onLog, onArchive }: {
   member: MemberWithTrend;
@@ -82,8 +84,10 @@ function MemberRow({ member, onLog, onArchive }: {
   );
 }
 
-function AddMemberModal({ teamId, onClose, onAdded, onUpgradeRequired }: {
+function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, onUpgradeRequired }: {
   teamId: string;
+  memberCount: number;
+  billingExempt: boolean;
   onClose: () => void;
   onAdded: () => void;
   onUpgradeRequired: () => void;
@@ -130,6 +134,11 @@ function AddMemberModal({ teamId, onClose, onAdded, onUpgradeRequired }: {
             autoFocus
           />
           <p className="text-xs" style={{ color: 'rgba(180,180,255,0.35)' }}>Team members never get a login or an email. This is your record.</p>
+          {!billingExempt && memberCount >= INCLUDED_MEMBERS && (
+            <p className="text-xs" style={{ color: '#FBBF24' }}>
+              This will be member {memberCount + 1}. Your license includes {INCLUDED_MEMBERS}; each one past that is ${EXTRA_MEMBER_PRICE.toFixed(2)}/mo after your free period.
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
           <button
@@ -156,6 +165,9 @@ export default function TeamRoster() {
   const qc = useQueryClient();
   const [addingToTeam, setAddingToTeam] = useState<string | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const { user } = useAuth();
+  const billingExempt = user?.billingExempt ?? false;
+  const trialEnd = formatTrialEnd(user?.trialEndsAt);
 
   const { data: teams, isLoading } = useQuery({
     queryKey: ['teams'],
@@ -200,6 +212,7 @@ export default function TeamRoster() {
 
   const team = teams[0];
   const members = summary?.members ?? [];
+  const extraMembers = Math.max(0, members.length - INCLUDED_MEMBERS);
 
   return (
     <Layout>
@@ -209,6 +222,12 @@ export default function TeamRoster() {
           <div>
             <h1 className="text-xl font-black text-white">{team.name}</h1>
             <p className="text-xs text-[rgba(180,180,255,0.35)] mt-0.5">{members.length} member{members.length !== 1 ? 's' : ''}</p>
+            {!billingExempt && extraMembers > 0 && (
+              <p className="text-xs mt-1" style={{ color: '#FBBF24' }}>
+                Your license includes {INCLUDED_MEMBERS} team members. Your {extraMembers} extra will be {extraMemberCost(extraMembers)}/mo
+                {trialEnd ? ` once your free period ends ${trialEnd}` : ' once your free period ends'}.
+              </p>
+            )}
             {members.length > 10 && (
               <p className="text-xs mt-1" style={{ color: 'rgba(180,180,255,0.35)' }}>Past 10 people, weekly 1:1s get hard to keep. No limit — just a heads-up.</p>
             )}
@@ -258,6 +277,8 @@ export default function TeamRoster() {
       {addingToTeam && (
         <AddMemberModal
           teamId={addingToTeam}
+          memberCount={members.length}
+          billingExempt={billingExempt}
           onClose={() => setAddingToTeam(null)}
           onAdded={() => qc.invalidateQueries({ queryKey: ['team-summary', teamId] })}
           onUpgradeRequired={() => setShowUpgrade(true)}

@@ -4,6 +4,15 @@ export const BILLING_ENABLED = import.meta.env.VITE_BILLING_ENABLED === 'true';
 
 export const FREE_PERIOD_DAYS = 90;
 
+// Leader license includes this many team members; each extra is billed
+// (never blocked) at EXTRA_MEMBER_PRICE per month once billing starts.
+export const INCLUDED_MEMBERS = 5;
+export const EXTRA_MEMBER_PRICE = 1.99;
+
+export function extraMemberCost(extra: number): string {
+  return `$${(extra * EXTRA_MEMBER_PRICE).toFixed(2)}`;
+}
+
 // Locked pricing (2026-11-11). Shown, never sold, while BILLING_ENABLED is false.
 export const LOCKED_PRICING = [
   { item: 'Leader license', detail: '1 leader + 5 team members', price: '$5.99', per: '/mo', note: 'First 90 days free' },
