@@ -313,9 +313,24 @@ export default function TeamDashboard() {
     !leanIn.find(x => x.id === m.id) && !leanOut.find(x => x.id === m.id)
   );
 
-  const teamAvg = members.length && members.some(m => m.recentAvg !== null)
-    ? members.filter(m => m.recentAvg !== null).reduce((s, m) => s + m.recentAvg!, 0) /
-      members.filter(m => m.recentAvg !== null).length
+  // Team average = the average of each person's latest score, so it never
+  // goes blank when the last check-ins are more than two weeks old. It uses
+  // the 90-day summary (the same one the Roster loads), so it does not move
+  // when the chart range changes.
+  const { data: heroSummary } = useQuery({
+    queryKey: ['team-summary', teamId],
+    queryFn: () => getTeamSummary(teamId!),
+    enabled: !!teamId,
+  });
+  const heroMembers = heroSummary?.members ?? members;
+  const latestEntries = heroMembers
+    .map(m => m.lastEntry)
+    .filter((e): e is NonNullable<typeof e> => e !== null);
+  const teamAvg = latestEntries.length
+    ? latestEntries.reduce((s, e) => s + e.score, 0) / latestEntries.length
+    : null;
+  const latestDate = latestEntries.length
+    ? latestEntries.map(e => e.interaction_date).sort().slice(-1)[0]
     : null;
 
   if (isLoading || summaryLoading) {
@@ -345,13 +360,21 @@ export default function TeamDashboard() {
                   className="font-black leading-none"
                   style={{
                     fontSize: 64,
-                    color: teamAvg ? scoreColor(teamAvg) : '#76679F',
-                    textShadow: teamAvg ? `0 0 40px ${scoreColor(teamAvg)}50` : undefined,
+                    color: teamAvg !== null ? scoreColor(teamAvg) : '#76679F',
+                    textShadow: teamAvg !== null ? `0 0 40px ${scoreColor(teamAvg)}50` : undefined,
                   }}
                 >
                   {teamAvg !== null ? teamAvg.toFixed(1) : '—'}
                 </span>
               </div>
+              <p className="text-xs text-ink-mute mt-2">
+                {teamAvg !== null && latestDate
+                  ? `From each person's latest check-in, as of ${formatDate(latestDate)}` +
+                    (latestEntries.length < heroMembers.length
+                      ? ` (${latestEntries.length} of ${heroMembers.length} people)`
+                      : '')
+                  : 'No check-ins yet'}
+              </p>
             </div>
             <div className="text-right">
               <p className="text-xs text-ink-mute">{members.length} members</p>
