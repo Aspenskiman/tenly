@@ -6,6 +6,7 @@ import { getMemberEntries, getMyTeams, getTeamSummary, HappinessEntry } from '..
 import {
   scoreColor, trendArrow, trendColor, formatDate, formatDateLong,
 } from '../lib/scores';
+import { theme } from '../lib/theme';
 
 type Range = '4w' | '8w' | '12w' | '16w';
 const RANGES: { label: string; value: Range; weeks: number; days: number }[] = [
@@ -82,7 +83,7 @@ function MemberChart({ entries, avg, color, weeks }: {
       if (avg !== null) {
         datasets.push({
           data: [{ x: cutoffDays, y: avg }, { x: todayDays, y: avg }],
-          borderColor: '#52525b',
+          borderColor: '#76679F',
           backgroundColor: 'transparent',
           borderWidth: 1,
           borderDash: [4, 4],
@@ -110,10 +111,10 @@ function MemberChart({ entries, avg, color, weeks }: {
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor: '#13132A',
-              borderColor: 'rgba(124,111,247,0.2)',
+              backgroundColor: '#251D3F',
+              borderColor: '#76679F',
               borderWidth: 1,
-              titleColor: 'rgba(180,180,255,0.5)',
+              titleColor: '#CDC2EE',
               bodyColor: '#fff',
               padding: 10,
               filter: (item: any) => item.datasetIndex === 0,
@@ -136,7 +137,7 @@ function MemberChart({ entries, avg, color, weeks }: {
               grid: { display: false },
               afterBuildTicks: (scale: any) => { scale.ticks = weekStarts.map(v => ({ value: v })); },
               ticks: {
-                color: '#71717a',
+                color: '#ABA0D0',
                 font: { size: 10 },
                 callback: (val: any) => fmtDays(+val),
               },
@@ -145,9 +146,9 @@ function MemberChart({ entries, avg, color, weeks }: {
               min: 1,
               max: 10,
               border: { display: false },
-              grid: { color: '#27272C' },
+              grid: { color: theme.line },
               ticks: {
-                color: '#71717a',
+                color: '#ABA0D0',
                 font: { size: 10 },
                 stepSize: 2,
                 callback: (v: any) => [1, 3, 5, 7, 9].includes(+v) ? v : '',
@@ -217,15 +218,15 @@ export default function MemberDashboard() {
     return `In the last ${rangeObj.days} days, ${member?.name ?? 'this member'} has averaged ${avg.toFixed(1)}. ${entries.length} check-ins total. Lowest score was a ${low}${lowEntry ? ` on ${formatDate(lowEntry.interaction_date)}` : ''}.`;
   })() : null;
 
-  const chartColor = latestScore ? scoreColor(latestScore) : '#818CF8';
+  const chartColor = latestScore ? scoreColor(latestScore) : '#C9B6FF';
 
   if (entriesLoading) {
     return (
       <Layout>
         <div className="space-y-4 mt-4">
-          <div className="h-8 w-40 bg-[#1A1A35]/50 rounded-lg animate-pulse" />
-          <div className="h-48 bg-[#1A1A35]/50 rounded-2xl animate-pulse" />
-          <div className="h-32 bg-[#1A1A35]/50 rounded-2xl animate-pulse" />
+          <div className="h-8 w-40 bg-card/50 rounded-lg animate-pulse" />
+          <div className="h-48 bg-card/50 rounded-2xl animate-pulse" />
+          <div className="h-32 bg-card/50 rounded-2xl animate-pulse" />
         </div>
       </Layout>
     );
@@ -238,7 +239,7 @@ export default function MemberDashboard() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate(-1)}
-            className="text-[rgba(180,180,255,0.35)] hover:text-white transition text-sm"
+            className="text-ink-mute hover:text-white transition text-sm"
           >
             ← Back
           </button>
@@ -246,7 +247,7 @@ export default function MemberDashboard() {
         </div>
 
         {/* Hero score */}
-        <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl p-5 flex items-center gap-5">
+        <div className="bg-surface border border-line rounded-2xl p-5 flex items-center gap-5">
           <div className="relative">
             <div
               className="w-20 h-20 rounded-full flex items-center justify-center"
@@ -254,12 +255,12 @@ export default function MemberDashboard() {
                 boxShadow: latestScore
                   ? `0 0 32px ${scoreColor(latestScore)}40, inset 0 0 0 1px rgba(255,255,255,0.12)`
                   : 'inset 0 0 0 1px rgba(255,255,255,0.12)',
-                border: `2px solid ${latestScore ? scoreColor(latestScore) : '#3f3f46'}`,
+                border: `2px solid ${latestScore ? scoreColor(latestScore) : '#76679F'}`,
               }}
             >
               <span
                 className="text-4xl font-black"
-                style={{ color: latestScore ? scoreColor(latestScore) : '#71717a' }}
+                style={{ color: latestScore ? scoreColor(latestScore) : '#ABA0D0' }}
               >
                 {latestScore ?? '—'}
               </span>
@@ -271,31 +272,31 @@ export default function MemberDashboard() {
                 {trendArrow(trend as 'up' | 'down' | 'stable')}
               </span>
               {avg !== null && (
-                <span className="text-sm text-[rgba(180,180,255,0.5)]">
+                <span className="text-sm text-ink-mid">
                   Avg <span className="text-white font-bold">{avg.toFixed(1)}</span>
                 </span>
               )}
             </div>
-            <p className="text-xs text-[rgba(180,180,255,0.25)] mt-1">{entries.length} check-ins</p>
+            <p className="text-xs text-ink-mute mt-1">{entries.length} check-ins</p>
           </div>
           <button
             onClick={() => navigate(`/log?memberId=${memberId}&memberName=${encodeURIComponent(member?.name ?? '')}`)}
-            className="px-3 py-2 bg-white text-black text-xs font-bold rounded-xl hover:bg-zinc-200 transition"
+            className="px-3 py-2 bg-accent text-white text-xs font-bold rounded-xl hover:bg-accent-hover transition"
           >
             Log score
           </button>
         </div>
 
         {/* Range toggle */}
-        <div className="flex gap-1 bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-xl p-1">
+        <div className="flex gap-1 bg-surface border border-line rounded-xl p-1">
           {RANGES.map(r => (
             <button
               key={r.value}
               onClick={() => setRange(r.value)}
               className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
                 range === r.value
-                  ? 'bg-white text-black'
-                  : 'text-[rgba(180,180,255,0.35)] hover:text-white'
+                  ? 'bg-accent text-white'
+                  : 'text-ink-mute hover:text-white'
               }`}
             >
               {r.label}
@@ -305,17 +306,17 @@ export default function MemberDashboard() {
 
         {/* Chart */}
         {entries.length > 1 ? (
-          <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl p-4">
+          <div className="bg-surface border border-line rounded-2xl p-4">
             <div style={{ height: 180 }}>
               <MemberChart entries={entries} avg={avg} color={chartColor} weeks={rangeObj.weeks} />
             </div>
           </div>
         ) : entries.length === 1 ? (
-          <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl p-5 text-center text-[rgba(180,180,255,0.35)] text-sm">
+          <div className="bg-surface border border-line rounded-2xl p-5 text-center text-ink-mute text-sm">
             Only 1 entry — log more to see trends.
           </div>
         ) : (
-          <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl p-5 text-center text-[rgba(180,180,255,0.35)] text-sm">
+          <div className="bg-surface border border-line rounded-2xl p-5 text-center text-ink-mute text-sm">
             No check-ins in this period.
           </div>
         )}
@@ -323,8 +324,8 @@ export default function MemberDashboard() {
         {/* Story So Far */}
         {storySoFar && (
           <div
-            className="rounded-2xl p-4 border-l-4 text-sm text-[rgba(180,180,255,0.5)] italic bg-[#13132A] border-[rgba(124,111,247,0.15)]"
-            style={{ borderLeftColor: latestScore ? scoreColor(latestScore) : '#3f3f46' }}
+            className="rounded-2xl p-4 border-l-4 text-sm text-ink-mid italic bg-surface border-line"
+            style={{ borderLeftColor: latestScore ? scoreColor(latestScore) : '#76679F' }}
           >
             {storySoFar}
           </div>
@@ -333,12 +334,12 @@ export default function MemberDashboard() {
         {/* Check-in log */}
         {entries.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Check-in history</p>
-            <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl divide-y divide-zinc-800">
+            <p className="text-xs font-semibold text-ink-mid uppercase tracking-wider">Check-in history</p>
+            <div className="bg-surface border border-line rounded-2xl divide-y divide-line">
               {[...entries].reverse().map(e => (
                 <div
                   key={e.id}
-                  className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-[#1A1A35]/40 transition"
+                  className="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-card/40 transition"
                   onClick={() => setSelectedEntry(e)}
                 >
                   <span
@@ -348,8 +349,8 @@ export default function MemberDashboard() {
                     {e.score}
                   </span>
                   <div className="flex-1 min-w-0">
-                    {e.notes && <p className="text-sm text-zinc-300 truncate">{e.notes}</p>}
-                    <p className="text-xs text-[rgba(180,180,255,0.25)]">{formatDateLong(e.interaction_date)}</p>
+                    {e.notes && <p className="text-sm text-ink-mid truncate">{e.notes}</p>}
+                    <p className="text-xs text-ink-mute">{formatDateLong(e.interaction_date)}</p>
                   </div>
                 </div>
               ))}
@@ -370,8 +371,8 @@ export default function MemberDashboard() {
             className="fixed bottom-0 left-0 right-0 z-50 overflow-y-auto"
             style={{
               maxHeight: '70vh',
-              backgroundColor: '#13132A',
-              border: '1px solid rgba(124,111,247,0.2)',
+              backgroundColor: '#251D3F',
+              border: '1px solid #76679F',
               borderBottom: 'none',
               borderRadius: '20px 20px 0 0',
             }}
@@ -391,22 +392,22 @@ export default function MemberDashboard() {
                     </span>
                   </div>
                   <div>
-                    <p className="text-xs text-[rgba(180,180,255,0.4)] mt-0.5">
+                    <p className="text-xs text-ink-mid mt-0.5">
                       {formatFullDate(selectedEntry.interaction_date)}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setSelectedEntry(null)}
-                  className="text-[rgba(180,180,255,0.4)] hover:text-white transition text-2xl leading-none p-1 -mt-1"
+                  className="text-ink-mid hover:text-white transition text-2xl leading-none p-1 -mt-1"
                 >
                   ×
                 </button>
               </div>
               {selectedEntry.notes ? (
-                <p className="text-sm text-zinc-300 leading-relaxed">{selectedEntry.notes}</p>
+                <p className="text-sm text-ink-mid leading-relaxed">{selectedEntry.notes}</p>
               ) : (
-                <p className="text-sm italic" style={{ color: 'rgba(180,180,255,0.25)' }}>No notes recorded.</p>
+                <p className="text-sm italic" style={{ color: '#ABA0D0' }}>No notes recorded.</p>
               )}
             </div>
           </div>

@@ -73,8 +73,8 @@ export const PAID_TIERS = TIERS.filter(
 );
 
 export const PLAN_COLORS: Record<PlanKey, { color: string; bg: string; border: string }> = {
-  FREE:            { color: 'rgba(180,180,255,0.5)',  bg: 'rgba(180,180,255,0.08)', border: 'rgba(180,180,255,0.15)' },
-  SOLO:            { color: '#A78BFA',                bg: 'rgba(124,111,247,0.12)', border: 'rgba(124,111,247,0.3)'  },
+  FREE:            { color: '#CDC2EE',                bg: '#2D244B',                border: '#76679F'                },
+  SOLO:            { color: '#C9B6FF',                bg: '#3A2D63',                border: '#76679F'                },
   GROWTH:          { color: '#F59E0B',                bg: 'rgba(245,158,11,0.1)',   border: 'rgba(245,158,11,0.3)'   },
   TEAM:            { color: '#22C55E',                bg: 'rgba(34,197,94,0.1)',    border: 'rgba(34,197,94,0.3)'    },
   ENTERPRISE:      { color: '#E879F9',                bg: 'rgba(232,121,249,0.1)', border: 'rgba(232,121,249,0.3)'  },

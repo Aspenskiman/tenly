@@ -15,7 +15,7 @@ export default function ProtectedRoute({ children, role, roles }: Props) {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin h-8 w-8 border-4 border-tenly-500 border-t-transparent rounded-full" />
+        <div className="animate-spin h-8 w-8 border-4 border-accent-light border-t-transparent rounded-full" />
       </div>
     );
   }

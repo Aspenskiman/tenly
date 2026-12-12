@@ -1,14 +1,16 @@
+// Royal Plum violet ramp: every step reads at 5.4:1 or more as text on the
+// surface, and dark text on a picked score reads at 6.3:1 or more.
 const SCORE_RAMP: Record<number, string> = {
-  1: '#7058CE',
-  2: '#7A64D2',
-  3: '#8571D6',
-  4: '#907DD9',
-  5: '#9A89DD',
-  6: '#A596E0',
-  7: '#B0A2E4',
-  8: '#BAAFE8',
-  9: '#C5BBEB',
-  10: '#D0C8EF',
+  1: '#9F86F5',
+  2: '#A68FF6',
+  3: '#AD98F7',
+  4: '#B5A1F8',
+  5: '#BCAAF9',
+  6: '#C3B3FA',
+  7: '#CBBDFB',
+  8: '#D3C7FC',
+  9: '#DCD2FD',
+  10: '#E6DEFF',
 };
 
 function clampScore(score: number): number {
@@ -24,8 +26,9 @@ export function scoreColor(score: number): string {
   return SCORE_RAMP[clampScore(score)];
 }
 
-export function scoreTextColor(score: number): string {
-  return clampScore(score) <= 5 ? '#FFFFFF' : '#0D0D1A';
+// Dark text on every picked score (Royal Plum ramp is light enough for it).
+export function scoreTextColor(_score: number): string {
+  return '#160F2A';
 }
 
 export function scoreColorBg(score: number): string {
@@ -39,9 +42,9 @@ export function scoreGlow(score: number): string {
 }
 
 export function trendColor(trend: 'up' | 'down' | 'stable'): string {
-  if (trend === 'up') return '#A78BFA';
+  if (trend === 'up') return '#C9B6FF';
   if (trend === 'down') return '#F97316';
-  return 'rgba(180,180,255,0.55)';
+  return '#CDC2EE';
 }
 
 export function trendArrow(trend: 'up' | 'down' | 'stable'): string {

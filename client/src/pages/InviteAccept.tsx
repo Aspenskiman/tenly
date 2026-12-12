@@ -118,7 +118,7 @@ export default function InviteAccept() {
                 onChange={e => setName(e.target.value)}
                 required
                 className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none"
-                style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}` }}
+                style={{ backgroundColor: theme.surface, border: `1px solid ${theme.edge}` }}
               />
             </div>
 
@@ -135,7 +135,7 @@ export default function InviteAccept() {
                 required
                 minLength={8}
                 className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none"
-                style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}` }}
+                style={{ backgroundColor: theme.surface, border: `1px solid ${theme.edge}` }}
               />
               <p className="text-xs mt-1" style={{ color: theme.textMute }}>Minimum 8 characters</p>
             </div>

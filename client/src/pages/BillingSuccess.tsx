@@ -47,7 +47,7 @@ export default function BillingSuccess() {
           {status === 'adding' && (
             <>
               <h1 className="text-xl font-black text-white">Upgrading your plan…</h1>
-              <p className="text-sm text-[rgba(180,180,255,0.5)]">Adding {memberName} to your team.</p>
+              <p className="text-sm text-ink-mid">Adding {memberName} to your team.</p>
             </>
           )}
           {status === 'done' && (
@@ -55,7 +55,7 @@ export default function BillingSuccess() {
               <h1 className="text-xl font-black text-white">
                 {memberName ? `${memberName} has been added.` : "You're all set."}
               </h1>
-              <p className="text-sm text-[rgba(180,180,255,0.5)]">
+              <p className="text-sm text-ink-mid">
                 Your plan has been upgraded. Add as many team members as you need.
               </p>
             </>
@@ -63,14 +63,14 @@ export default function BillingSuccess() {
           {status === 'error' && (
             <>
               <h1 className="text-xl font-black text-white">Plan upgraded.</h1>
-              <p className="text-sm text-[rgba(180,180,255,0.5)]">
+              <p className="text-sm text-ink-mid">
                 Couldn't auto-add {memberName} — please add them from your roster.
               </p>
             </>
           )}
         </div>
         {status !== 'adding' && (
-          <p className="text-xs text-[rgba(180,180,255,0.25)]">Redirecting to your roster…</p>
+          <p className="text-xs text-ink-mute">Redirecting to your roster…</p>
         )}
       </div>
     </Layout>

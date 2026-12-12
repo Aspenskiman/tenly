@@ -83,7 +83,7 @@ export default function LogScore() {
     },
   });
 
-  const activeColor = score ? scoreColor(score) : '#71717a';
+  const activeColor = score ? scoreColor(score) : theme.disabledText;
 
   return (
     <Layout>
@@ -91,16 +91,16 @@ export default function LogScore() {
         {/* Header */}
         <div>
           <h1 className="text-xl font-black text-white">Log a Score</h1>
-          <p className="text-xs text-[rgba(180,180,255,0.35)] mt-0.5">After every 1:1. One number. Real signal.</p>
+          <p className="text-xs text-ink-mute mt-0.5">After every 1:1. One number. Real signal.</p>
         </div>
 
         {/* Member selector */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Team member</label>
+          <label className="text-xs font-semibold text-ink-mid uppercase tracking-wider">Team member</label>
           <select
             value={selectedMemberId}
             onChange={e => { setSelectedMemberId(e.target.value); setScore(null); setNotes(''); }}
-            className="w-full px-3 py-3 bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-xl text-white text-sm focus:outline-none focus:border-zinc-600 appearance-none"
+            className="w-full px-3 py-3 bg-surface border border-edge rounded-xl text-white text-sm focus:outline-none focus:border-accent-light appearance-none"
           >
             <option value="">Select a member…</option>
             {members.map(m => (
@@ -112,15 +112,15 @@ export default function LogScore() {
         {/* Recent scores (last 3) */}
         {selectedMemberId && last3.length > 0 && (
           <div>
-            <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider mb-2">Recent</p>
+            <p className="text-xs font-semibold text-ink-mid uppercase tracking-wider mb-2">Recent</p>
             <div className="flex gap-2">
               {last3.map((e, i) => (
                 <div
                   key={e.id}
-                  className={`flex-1 bg-[#13132A] border rounded-xl p-3 text-center ${i === 0 ? 'border-[rgba(124,111,247,0.2)]' : 'border-[rgba(124,111,247,0.15)] opacity-50'}`}
+                  className={`flex-1 bg-surface border rounded-xl p-3 text-center ${i === 0 ? 'border-edge' : 'border-line opacity-75'}`}
                 >
                   <span className="text-2xl font-black" style={{ color: scoreColor(e.score) }}>{e.score}</span>
-                  <p className="text-xs text-[rgba(180,180,255,0.25)] mt-0.5">{formatDate(e.interaction_date)}</p>
+                  <p className="text-xs text-ink-mute mt-0.5">{formatDate(e.interaction_date)}</p>
                 </div>
               ))}
             </div>
@@ -130,7 +130,7 @@ export default function LogScore() {
         {/* Score grid */}
         {selectedMemberId && (
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">
+            <label className="text-xs font-semibold text-ink-mid uppercase tracking-wider">
               {`How is ${selectedMember?.name.split(' ')[0] ?? 'your team member'}'s whole life this week?`}
             </label>
             <div className="grid grid-cols-5 gap-2">
@@ -144,13 +144,13 @@ export default function LogScore() {
                     className={`h-14 rounded-xl text-lg font-black transition-all border-2 ${
                       isSelected
                         ? 'border-transparent scale-105'
-                        : 'border-[rgba(124,111,247,0.15)] text-[rgba(180,180,255,0.5)] hover:border-zinc-600 hover:text-white bg-[#13132A]'
+                        : 'border-edge text-ink-mid hover:border-accent-light hover:text-white bg-surface'
                     }`}
                     style={isSelected ? {
                       backgroundColor: color,
                       borderColor: color,
                       color: scoreTextColor(n),
-                      outline: '1px solid rgba(255,255,255,0.12)',
+                      outline: '1px solid rgba(255,255,255,0.2)',
                       outlineOffset: '-1px',
                     } : {}}
                   >
@@ -173,14 +173,14 @@ export default function LogScore() {
                   animation: 'fadeIn 0.15s ease',
                 }}
               >
-                <p className="text-sm italic text-zinc-300">{SUGGESTIONS[score]}</p>
+                <p className="text-sm italic text-ink-mid">{SUGGESTIONS[score]}</p>
               </div>
             )}
 
             {/* Teaching moment */}
             {score && (
               <div className="text-center space-y-1 pt-1">
-                <p className="text-xs" style={{ color: 'rgba(180,180,255,0.3)' }}>
+                <p className="text-xs" style={{ color: '#ABA0D0' }}>
                   {getTeachingLine(score)}
                 </p>
               </div>
@@ -191,16 +191,16 @@ export default function LogScore() {
         {/* Notes */}
         {score !== null && (
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">What do you want to remember from this conversation?</label>
+            <label className="text-xs font-semibold text-ink-mid uppercase tracking-wider">What do you want to remember from this conversation?</label>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
               maxLength={500}
               rows={3}
               placeholder="Even one sentence helps you remember what mattered."
-              className="w-full px-3 py-2.5 bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-xl text-sm text-white placeholder:text-[rgba(180,180,255,0.25)] focus:outline-none focus:border-zinc-600 resize-none"
+              className="w-full px-3 py-2.5 bg-surface border border-edge rounded-xl text-sm text-white placeholder:text-ink-mute focus:outline-none focus:border-accent-light resize-none"
             />
-            <p className="text-xs text-[rgba(180,180,255,0.25)] text-right">{notes.length}/500</p>
+            <p className="text-xs text-ink-mute text-right">{notes.length}/500</p>
           </div>
         )}
 
@@ -208,11 +208,11 @@ export default function LogScore() {
         <button
           onClick={() => logMutation.mutate()}
           disabled={!selectedMemberId || score === null || logMutation.isPending || saved}
-          className="w-full py-4 rounded-xl font-black text-base transition-all disabled:opacity-30"
+          className="w-full py-4 rounded-xl font-black text-base transition-all"
           style={
             score !== null && selectedMemberId
-              ? { backgroundColor: activeColor, color: '#000' }
-              : { backgroundColor: '#27272C', color: '#71717a' }
+              ? { backgroundColor: activeColor, color: scoreTextColor(score) }
+              : { backgroundColor: theme.disabledBg, color: theme.disabledText }
           }
         >
           {saved ? '✓ Logged' : logMutation.isPending ? 'Logging…' : score !== null ? `Log ${score}/10` : 'Select a score'}
@@ -220,7 +220,7 @@ export default function LogScore() {
 
         {/* Soft no-notes prompt */}
         {showNotePrompt && (
-          <p className="text-xs text-center" style={{ color: 'rgba(180,180,255,0.3)' }}>
+          <p className="text-xs text-center" style={{ color: '#ABA0D0' }}>
             A quick note now saves the conversation later.
           </p>
         )}
@@ -228,7 +228,7 @@ export default function LogScore() {
         {/* Cancel */}
         <button
           onClick={() => navigate('/roster')}
-          className="w-full py-2 text-sm text-[rgba(180,180,255,0.35)] hover:text-white transition"
+          className="w-full py-2 text-sm text-ink-mute hover:text-white transition"
         >
           Cancel
         </button>
