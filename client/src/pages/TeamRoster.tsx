@@ -21,16 +21,16 @@ function MemberRow({ member, onLog, onArchive }: {
   const lastDate = member.lastEntry?.interaction_date ?? null;
 
   return (
-    <div className="flex items-center gap-3 py-3 border-b border-[rgba(124,111,247,0.15)] last:border-0">
+    <div className="flex items-center gap-3 py-3 border-b border-line last:border-0">
       {/* Avatar */}
-      <div className="w-9 h-9 rounded-full bg-[#1A1A35] flex items-center justify-center text-sm font-bold text-[rgba(180,180,255,0.5)] shrink-0">
+      <div className="w-9 h-9 rounded-full bg-card flex items-center justify-center text-sm font-bold text-ink-mid shrink-0">
         {member.name.charAt(0).toUpperCase()}
       </div>
 
       {/* Name + last check-in */}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-white truncate">{member.name}</p>
-        <p className="text-xs text-[rgba(180,180,255,0.35)]">
+        <p className="text-xs text-ink-mute">
           {lastDate ? `Last check-in ${formatDate(lastDate)}` : 'No check-ins yet'}
         </p>
       </div>
@@ -45,10 +45,10 @@ function MemberRow({ member, onLog, onArchive }: {
             </span>
           </div>
         ) : (
-          <span className="text-xs text-[rgba(180,180,255,0.25)]">—</span>
+          <span className="text-xs text-ink-mute">—</span>
         )}
         {member.recentAvg !== null && (
-          <span className="text-xs text-[rgba(180,180,255,0.35)] hidden sm:block">
+          <span className="text-xs text-ink-mute hidden sm:block">
             avg {member.recentAvg.toFixed(1)}
           </span>
         )}
@@ -58,13 +58,13 @@ function MemberRow({ member, onLog, onArchive }: {
       <div className="flex items-center gap-1 shrink-0">
         <button
           onClick={() => onLog(member)}
-          className="px-2.5 py-1 text-xs bg-white text-black font-semibold rounded-lg hover:bg-zinc-200 transition"
+          className="px-2.5 py-1 text-xs bg-accent text-white font-semibold rounded-lg hover:bg-accent-hover transition"
         >
           Log
         </button>
         <button
           onClick={() => navigate(`/members/${member.id}`)}
-          className="px-2.5 py-1 text-xs border border-[rgba(124,111,247,0.2)] text-[rgba(180,180,255,0.5)] rounded-lg hover:border-zinc-500 hover:text-white transition"
+          className="px-2.5 py-1 text-xs border border-edge text-ink-mid rounded-lg hover:border-accent-light hover:text-white transition"
         >
           View
         </button>
@@ -74,7 +74,7 @@ function MemberRow({ member, onLog, onArchive }: {
               onArchive(member.id);
             }
           }}
-          className="p-1 text-[rgba(180,180,255,0.25)] hover:text-orange-400 transition text-xs"
+          className="p-1 text-ink-mute hover:text-orange-400 transition text-xs"
           title="Archive"
         >
           ×
@@ -125,7 +125,7 @@ function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, 
     <div className="fixed inset-0 bg-black/70 flex items-end sm:items-center justify-center z-50 p-4">
       <form
         onSubmit={e => { e.preventDefault(); if (!isPending) handleAdd(); }}
-        className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl w-full max-w-sm p-5 space-y-4"
+        className="bg-surface border border-line rounded-2xl w-full max-w-sm p-5 space-y-4"
       >
         <h3 className="text-base font-bold text-white">Add team member</h3>
         <div className="space-y-3">
@@ -133,10 +133,10 @@ function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, 
             value={name}
             onChange={e => setName(e.target.value)}
             placeholder="Name *"
-            className="w-full px-3 py-2.5 bg-[#1A1A35] border border-[rgba(124,111,247,0.2)] rounded-xl text-sm text-white placeholder:text-[rgba(180,180,255,0.35)] focus:outline-none focus:border-zinc-500"
+            className="w-full px-3 py-2.5 bg-card border border-edge rounded-xl text-sm text-white placeholder:text-ink-mute focus:outline-none focus:border-accent-light"
             autoFocus
           />
-          <p className="text-xs" style={{ color: 'rgba(180,180,255,0.35)' }}>Team members never get a login or an email. This is your record.</p>
+          <p className="text-xs" style={{ color: '#ABA0D0' }}>Team members never get a login or an email. This is your record.</p>
           {!billingExempt && memberCount >= INCLUDED_MEMBERS && (
             <p className="text-xs" style={{ color: '#FBBF24' }}>
               This will be member {memberCount + 1}. Your license includes {INCLUDED_MEMBERS}; each one past that is ${EXTRA_MEMBER_PRICE.toFixed(2)}/mo after your free period.
@@ -147,14 +147,14 @@ function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, 
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 text-sm border border-[rgba(124,111,247,0.2)] text-[rgba(180,180,255,0.5)] rounded-xl hover:border-zinc-500 transition"
+            className="flex-1 py-2.5 text-sm border border-edge text-ink-mid rounded-xl hover:border-accent-light transition"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!name.trim() || isPending}
-            className="flex-1 py-2.5 text-sm bg-white text-black font-semibold rounded-xl disabled:opacity-40 hover:bg-zinc-200 transition"
+            className="flex-1 py-2.5 text-sm bg-accent text-white font-semibold rounded-xl disabled:opacity-40 hover:bg-accent-hover transition"
           >
             {isPending ? 'Adding…' : 'Add member'}
           </button>
@@ -196,7 +196,7 @@ export default function TeamRoster() {
       <Layout>
         <div className="space-y-3 mt-4">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-14 bg-[#1A1A35]/50 rounded-xl animate-pulse" />
+            <div key={i} className="h-14 bg-card/50 rounded-xl animate-pulse" />
           ))}
         </div>
       </Layout>
@@ -206,7 +206,7 @@ export default function TeamRoster() {
   if (!teams?.length) {
     return (
       <Layout>
-        <div className="text-center py-20 text-[rgba(180,180,255,0.35)]">
+        <div className="text-center py-20 text-ink-mute">
           <p className="text-lg font-semibold text-white">No teams yet</p>
           <p className="text-sm mt-1">Create your first team to get started.</p>
         </div>
@@ -225,7 +225,7 @@ export default function TeamRoster() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-black text-white">{team.name}</h1>
-            <p className="text-xs text-[rgba(180,180,255,0.35)] mt-0.5">{members.length} member{members.length !== 1 ? 's' : ''}</p>
+            <p className="text-xs text-ink-mute mt-0.5">{members.length} member{members.length !== 1 ? 's' : ''}</p>
             {!billingExempt && extraMembers > 0 && (
               <p className="text-xs mt-1" style={{ color: '#FBBF24' }}>
                 Your license includes {INCLUDED_MEMBERS} team members. Your {extraMembers} extra will be {extraMemberCost(extraMembers)}/mo
@@ -233,12 +233,12 @@ export default function TeamRoster() {
               </p>
             )}
             {members.length > 10 && (
-              <p className="text-xs mt-1" style={{ color: 'rgba(180,180,255,0.35)' }}>Past 10 people, weekly 1:1s get hard to keep. No limit — just a heads-up.</p>
+              <p className="text-xs mt-1" style={{ color: '#ABA0D0' }}>Past 10 people, weekly 1:1s get hard to keep. No limit — just a heads-up.</p>
             )}
           </div>
           <button
             onClick={() => setAddingToTeam(team.id)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-white text-black text-sm font-bold rounded-xl hover:bg-zinc-200 transition"
+            className="flex items-center gap-1.5 px-4 py-2 bg-accent text-white text-sm font-bold rounded-xl hover:bg-accent-hover transition"
           >
             <span className="text-base leading-none">+</span> Add
           </button>
@@ -246,7 +246,7 @@ export default function TeamRoster() {
 
         {/* Members */}
         {members.length === 0 ? (
-          <div className="text-center py-16 text-[rgba(180,180,255,0.35)]">
+          <div className="text-center py-16 text-ink-mute">
             <p className="text-sm">No team members yet.</p>
             <button
               onClick={() => setAddingToTeam(team.id)}
@@ -256,7 +256,7 @@ export default function TeamRoster() {
             </button>
           </div>
         ) : (
-          <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl px-4">
+          <div className="bg-surface border border-line rounded-2xl px-4">
             {members.map(m => (
               <MemberRow
                 key={m.id}
@@ -271,7 +271,7 @@ export default function TeamRoster() {
         {/* FAB */}
         <button
           onClick={() => navigate('/log')}
-          className="fixed bottom-6 right-6 w-14 h-14 bg-white text-black rounded-full flex items-center justify-center text-2xl font-bold shadow-lg hover:bg-zinc-200 transition z-40"
+          className="fixed bottom-6 right-6 w-14 h-14 bg-accent text-white rounded-full flex items-center justify-center text-2xl font-bold shadow-lg hover:bg-accent-hover transition z-40"
           title="Log a score"
         >
           +

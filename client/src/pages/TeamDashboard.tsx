@@ -12,7 +12,7 @@ import {
 } from '../lib/scores';
 import { theme } from '../lib/theme';
 
-const CHART_COLORS = ['#A78BFA','#34D399','#60A5FA','#F472B6','#FBBF24','#F87171','#38BDF8','#A3E635'];
+const CHART_COLORS = ['#C9B6FF','#34D399','#60A5FA','#F472B6','#FBBF24','#F87171','#38BDF8','#A3E635'];
 
 type Range = '4w' | '8w' | '12w' | '16w';
 const RANGES: { label: string; value: Range; weeks: number; days: number }[] = [
@@ -120,10 +120,10 @@ function TeamTrendChart({ members, teamAvg, weeks }: { members: MemberWithTrend[
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor: '#1A1A35',
-              borderColor: 'rgba(124,111,247,0.15)',
+              backgroundColor: '#2D244B',
+              borderColor: '#3E335F',
               borderWidth: 1,
-              titleColor: 'rgba(180,180,255,0.55)',
+              titleColor: '#CDC2EE',
               bodyColor: '#fff',
               padding: 10,
               callbacks: {
@@ -140,7 +140,7 @@ function TeamTrendChart({ members, teamAvg, weeks }: { members: MemberWithTrend[
               grid: { display: false },
               afterBuildTicks: (scale: any) => { scale.ticks = weekStarts.map(v => ({ value: v })); },
               ticks: {
-                color: 'rgba(180,180,255,0.55)',
+                color: '#CDC2EE',
                 font: { size: 10 },
                 callback: (val: any) => fmtDays(+val),
               },
@@ -152,12 +152,12 @@ function TeamTrendChart({ members, teamAvg, weeks }: { members: MemberWithTrend[
               grid: {
                 color: (ctx: any) => {
                   const v = ctx.tick?.value;
-                  return (v === 3 || v === 6 || v === 9) ? '#2A2A2F' : '#1F1F23';
+                  return (v === 3 || v === 6 || v === 9) ? '#4A3F70' : '#3E335F';
                 },
               },
               ticks: {
                 stepSize: 1,
-                color: 'rgba(180,180,255,0.55)',
+                color: '#CDC2EE',
                 font: { size: 10 },
                 callback: (v: any) => Number.isInteger(+v) ? v : '',
               },
@@ -210,7 +210,7 @@ function TeamTrendChart({ members, teamAvg, weeks }: { members: MemberWithTrend[
   if (!members.length) return null;
 
   return (
-    <div style={{ backgroundColor: '#111113', borderRadius: 12, border: '1px solid rgba(124,111,247,0.15)' }}>
+    <div style={{ backgroundColor: theme.surface, borderRadius: 12, border: '1px solid #3E335F' }}>
       <div style={{ height: 200, padding: '16px 12px 8px 4px' }}>
         <canvas ref={canvasRef} />
       </div>
@@ -220,7 +220,7 @@ function TeamTrendChart({ members, teamAvg, weeks }: { members: MemberWithTrend[
             key={i}
             onClick={() => toggleDataset(i)}
             className="flex items-center gap-1.5 text-xs transition-opacity"
-            style={{ opacity: hiddenIdx.has(i) ? 0.3 : 1, color: 'rgba(180,180,255,0.55)' }}
+            style={{ opacity: hiddenIdx.has(i) ? 0.3 : 1, color: '#CDC2EE' }}
           >
             {item.isAvg ? (
               <span style={{ display: 'inline-block', width: 14, height: 2.5, backgroundColor: item.color, borderRadius: 2, flexShrink: 0 }} />
@@ -244,15 +244,15 @@ function MemberRow({ member }: { member: MemberWithTrend }) {
 
   return (
     <div
-      className="flex items-center gap-3 py-3 px-4 border-b border-[rgba(124,111,247,0.15)] last:border-0 cursor-pointer hover:bg-[#1A1A35]/40 transition"
+      className="flex items-center gap-3 py-3 px-4 border-b border-line last:border-0 cursor-pointer hover:bg-card/40 transition"
       onClick={() => navigate(`/members/${member.id}`)}
     >
-      <div className="w-8 h-8 rounded-full bg-[#1A1A35] flex items-center justify-center text-xs font-bold text-[rgba(180,180,255,0.5)] shrink-0">
+      <div className="w-8 h-8 rounded-full bg-card flex items-center justify-center text-xs font-bold text-ink-mid shrink-0">
         {member.name.charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-white truncate">{member.name}</p>
-        <p className="text-xs text-[rgba(180,180,255,0.25)]">
+        <p className="text-xs text-ink-mute">
           {member.lastEntry ? formatDate(member.lastEntry.interaction_date) : 'No entries'}
         </p>
       </div>
@@ -265,7 +265,7 @@ function MemberRow({ member }: { member: MemberWithTrend }) {
         {lastScore !== null && (
           <span className="text-base font-black" style={{ color: scoreColor(lastScore) }}>{lastScore}</span>
         )}
-        {!lastScore && <span className="text-[rgba(180,180,255,0.25)] text-sm">—</span>}
+        {!lastScore && <span className="text-ink-mute text-sm">—</span>}
         <span className="text-sm font-bold ml-1" style={{ color: trendColor(member.trend as 'up' | 'down' | 'stable') }}>
           {trendArrow(member.trend as 'up' | 'down' | 'stable')}
         </span>
@@ -279,7 +279,7 @@ function MemberRow({ member }: { member: MemberWithTrend }) {
               <Line
                 type="monotone"
                 dataKey="s"
-                stroke={lastScore ? scoreColor(lastScore) : '#52525b'}
+                stroke={lastScore ? scoreColor(lastScore) : '#76679F'}
                 strokeWidth={1.5}
                 dot={false}
               />
@@ -322,8 +322,8 @@ export default function TeamDashboard() {
     return (
       <Layout>
         <div className="space-y-4 mt-4">
-          <div className="h-32 bg-[#1A1A35]/50 rounded-2xl animate-pulse" />
-          <div className="h-48 bg-[#1A1A35]/50 rounded-2xl animate-pulse" />
+          <div className="h-32 bg-card/50 rounded-2xl animate-pulse" />
+          <div className="h-48 bg-card/50 rounded-2xl animate-pulse" />
         </div>
       </Layout>
     );
@@ -333,19 +333,19 @@ export default function TeamDashboard() {
     <Layout>
       <div className="max-w-lg mx-auto space-y-5 pb-20">
         {/* Team avg hero */}
-        <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl p-5">
+        <div className="bg-surface border border-line rounded-2xl p-5">
           <div className="flex items-center justify-between">
             <div>
               {teams?.[0]?.name && (
                 <p className="text-sm font-bold text-white mb-1">{teams[0].name}</p>
               )}
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.35)] uppercase tracking-wider">Team Average</p>
+              <p className="text-xs font-semibold text-ink-mute uppercase tracking-wider">Team Average</p>
               <div className="flex items-baseline gap-2 mt-1">
                 <span
                   className="font-black leading-none"
                   style={{
                     fontSize: 64,
-                    color: teamAvg ? scoreColor(teamAvg) : '#52525b',
+                    color: teamAvg ? scoreColor(teamAvg) : '#76679F',
                     textShadow: teamAvg ? `0 0 40px ${scoreColor(teamAvg)}50` : undefined,
                   }}
                 >
@@ -354,10 +354,10 @@ export default function TeamDashboard() {
               </div>
             </div>
             <div className="text-right">
-              <p className="text-xs text-[rgba(180,180,255,0.25)]">{members.length} members</p>
+              <p className="text-xs text-ink-mute">{members.length} members</p>
               <button
                 onClick={() => navigate('/roster')}
-                className="mt-2 text-xs text-[rgba(180,180,255,0.35)] hover:text-white border border-[rgba(124,111,247,0.2)] px-2 py-1 rounded-lg transition"
+                className="mt-2 text-xs text-ink-mute hover:text-white border border-edge px-2 py-1 rounded-lg transition"
               >
                 Roster →
               </button>
@@ -371,7 +371,7 @@ export default function TeamDashboard() {
             {/* Range toggle */}
             <div
               className="flex gap-1 rounded-xl p-1"
-              style={{ backgroundColor: '#1A1A35', border: '1px solid rgba(124,111,247,0.15)' }}
+              style={{ backgroundColor: '#2D244B', border: '1px solid #3E335F' }}
             >
               {RANGES.map(r => (
                 <button
@@ -381,7 +381,7 @@ export default function TeamDashboard() {
                   style={
                     range === r.value
                       ? { backgroundColor: 'white', color: 'black' }
-                      : { color: 'rgba(180,180,255,0.55)' }
+                      : { color: '#CDC2EE' }
                   }
                 >
                   {r.label}
@@ -397,9 +397,9 @@ export default function TeamDashboard() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full" style={{ background: theme.accentLt }} />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Trending down</p>
+              <p className="text-xs font-semibold text-ink-mid uppercase tracking-wider">Trending down</p>
             </div>
-            <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
+            <div className="bg-surface border border-line rounded-2xl overflow-hidden">
               {leanIn.map(m => <MemberRow key={m.id} member={m} />)}
             </div>
           </div>
@@ -409,9 +409,9 @@ export default function TeamDashboard() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full" style={{ background: theme.textMute }} />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Steady</p>
+              <p className="text-xs font-semibold text-ink-mid uppercase tracking-wider">Steady</p>
             </div>
-            <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
+            <div className="bg-surface border border-line rounded-2xl overflow-hidden">
               {stable.map(m => <MemberRow key={m.id} member={m} />)}
             </div>
           </div>
@@ -421,16 +421,16 @@ export default function TeamDashboard() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 rounded-full" style={{ background: theme.accent }} />
-              <p className="text-xs font-semibold text-[rgba(180,180,255,0.5)] uppercase tracking-wider">Trending up</p>
+              <p className="text-xs font-semibold text-ink-mid uppercase tracking-wider">Trending up</p>
             </div>
-            <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl overflow-hidden">
+            <div className="bg-surface border border-line rounded-2xl overflow-hidden">
               {leanOut.map(m => <MemberRow key={m.id} member={m} />)}
             </div>
           </div>
         )}
 
         {members.length === 0 && (
-          <div className="text-center py-16 text-[rgba(180,180,255,0.35)] text-sm">
+          <div className="text-center py-16 text-ink-mute text-sm">
             <p>No team members yet.</p>
             <button
               onClick={() => navigate('/roster')}
@@ -444,7 +444,7 @@ export default function TeamDashboard() {
         {/* FAB */}
         <button
           onClick={() => navigate('/log')}
-          className="fixed bottom-6 right-6 w-14 h-14 bg-white text-black rounded-full flex items-center justify-center text-2xl font-bold shadow-lg hover:bg-zinc-200 transition z-40"
+          className="fixed bottom-6 right-6 w-14 h-14 bg-accent text-white rounded-full flex items-center justify-center text-2xl font-bold shadow-lg hover:bg-accent-hover transition z-40"
           title="Log a score"
         >
           +

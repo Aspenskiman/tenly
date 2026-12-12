@@ -9,8 +9,8 @@ import PlanModal from './PlanModal';
 import PricingModal from './PricingModal';
 
 const PLAN_BADGE: Record<string, { label: string; color: string; bg: string }> = {
-  FREE:            { label: 'Connect',   color: 'rgba(180,180,255,0.5)',  bg: 'rgba(180,180,255,0.08)' },
-  SOLO:            { label: 'Listen',    color: '#A78BFA',                bg: 'rgba(124,111,247,0.12)' },
+  FREE:            { label: 'Connect',   color: theme.textMid,            bg: theme.card               },
+  SOLO:            { label: 'Listen',    color: theme.accentLt,           bg: theme.navActive          },
   GROWTH:          { label: 'Align',     color: '#F59E0B',                bg: 'rgba(245,158,11,0.1)'   },
   TEAM:            { label: 'Culture',   color: '#22C55E',                bg: 'rgba(34,197,94,0.1)'    },
   ENTERPRISE:      { label: 'Elevate',   color: '#E879F9',                bg: 'rgba(232,121,249,0.1)'  },
@@ -41,7 +41,7 @@ export default function Navbar() {
 
   const badge = BILLING_ENABLED
     ? (PLAN_BADGE[planStatus?.plan ?? 'FREE'] ?? PLAN_BADGE.FREE)
-    : { label: 'Free period', color: theme.accentLt, bg: 'rgba(124,111,247,0.12)' };
+    : { label: 'Free period', color: theme.accentLt, bg: theme.navActive };
 
   const navLinks = (isLeader || isCreator) ? [
     { to: '/dashboard', label: 'Picture' },
@@ -87,8 +87,8 @@ export default function Navbar() {
                       fontWeight: active ? 600 : 400,
                       borderRadius: 8,
                       textDecoration: 'none',
-                      background: active ? 'rgba(124,111,247,0.15)' : 'transparent',
-                      color: active ? theme.accentLt : 'rgba(180,180,255,0.4)',
+                      background: active ? theme.navActive : 'transparent',
+                      color: active ? theme.accentLt : theme.textMid,
                       transition: 'all 0.15s',
                     }}
                   >
@@ -102,7 +102,7 @@ export default function Navbar() {
 
         {user && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 12, color: 'rgba(180,180,255,0.6)' }}>{user.name}</span>
+            <span style={{ fontSize: 12, color: theme.textMid }}>{user.name}</span>
 
             {/* Mode toggle for creator */}
             {isCreator && (() => {
@@ -113,12 +113,12 @@ export default function Navbar() {
                 padding: '3px 8px',
                 borderRadius: 6,
                 textDecoration: 'none',
-                background: active ? 'rgba(124,111,247,0.25)' : 'transparent',
-                color: active ? theme.accentLt : 'rgba(180,180,255,0.4)',
+                background: active ? theme.navActive : 'transparent',
+                color: active ? theme.accentLt : theme.textMid,
                 transition: 'all 0.15s',
               });
               return (
-                <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(124,111,247,0.08)', border: `1px solid rgba(124,111,247,0.2)`, borderRadius: 8, padding: '2px 3px', gap: 2 }}>
+                <div style={{ display: 'flex', alignItems: 'center', background: theme.bg, border: `1px solid ${theme.edge}`, borderRadius: 8, padding: '2px 3px', gap: 2 }}>
                   <Link to="/creator-dashboard" style={tabStyle(onCreator)}>Company</Link>
                   <Link to="/dashboard" style={tabStyle(!onCreator)}>Leader</Link>
                 </div>
@@ -143,9 +143,9 @@ export default function Navbar() {
                 fontFamily: 'inherit',
                 transition: 'all 0.15s',
                 lineHeight: 1.6,
-                opacity: 0.85,
+                opacity: 1,
               }}
-              onMouseEnter={e => (e.currentTarget.style.opacity = '0.75')}
+              onMouseEnter={e => (e.currentTarget.style.opacity = '0.85')}
               onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
             >
               {badge.label}
@@ -155,7 +155,7 @@ export default function Navbar() {
               onClick={handleLogout}
               style={{
                 fontSize: 12,
-                color: 'rgba(180,180,255,0.35)',
+                color: theme.textMute,
                 background: 'none',
                 border: 'none',
                 cursor: 'pointer',
@@ -163,8 +163,8 @@ export default function Navbar() {
                 fontFamily: 'inherit',
                 transition: 'color 0.15s',
               }}
-              onMouseEnter={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.8)')}
-              onMouseLeave={e => (e.currentTarget.style.color = 'rgba(180,180,255,0.35)')}
+              onMouseEnter={e => (e.currentTarget.style.color = theme.text)}
+              onMouseLeave={e => (e.currentTarget.style.color = theme.textMute)}
             >
               Sign out
             </button>

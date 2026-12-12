@@ -71,7 +71,7 @@ function TrendChart({ points, height, id, showAxis }: { points: WeeklyPoint[]; h
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-2xl px-5 py-4 flex-1 min-w-[140px]" style={{ background: theme.card, border: `1px solid ${theme.border}` }}>
-      <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.textMute }}>{label}</p>
+      <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.textMid }}>{label}</p>
       <p className="text-3xl font-black text-white mt-1" style={{ letterSpacing: '-0.03em' }}>{value}</p>
       {sub && <p className="text-xs mt-1" style={{ color: theme.textMid }}>{sub}</p>}
     </div>
@@ -84,7 +84,7 @@ function TeamCard({ team }: { team: TeamOverview }) {
       <div className="px-5 pt-4 pb-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-bold text-white truncate">{team.name}</p>
-          <p className="text-xs mt-0.5" style={{ color: theme.textMute }}>
+          <p className="text-xs mt-0.5" style={{ color: theme.textMid }}>
             {team.memberCount} member{team.memberCount === 1 ? '' : 's'} · {pct(team.participation)} checked in
           </p>
         </div>
@@ -113,7 +113,7 @@ export default function CompanyDashboard() {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-xl font-black text-white">Company picture</h1>
-            <p className="text-xs mt-0.5" style={{ color: theme.textMute }}>
+            <p className="text-xs mt-0.5" style={{ color: theme.textMid }}>
               Team member names are never shared with company leadership.
             </p>
           </div>
@@ -124,8 +124,8 @@ export default function CompanyDashboard() {
                 onClick={() => setDays(p.days)}
                 className="px-3 py-1.5 text-xs font-bold rounded-lg transition"
                 style={days === p.days
-                  ? { background: 'rgba(124,111,247,0.2)', color: theme.accentLt }
-                  : { color: theme.textMute }}
+                  ? { background: theme.navActive, color: theme.accentLt }
+                  : { color: theme.textMid }}
               >
                 {p.label}
               </button>
@@ -154,13 +154,13 @@ export default function CompanyDashboard() {
             </div>
 
             <div className="rounded-2xl p-5" style={{ background: theme.card, border: `1px solid ${theme.border}` }}>
-              <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.textMute }}>Company trend</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.textMid }}>Company trend</p>
               <p className="text-xs mb-2" style={{ color: theme.textMid }}>Weekly average across all linked teams</p>
               <TrendChart points={data.weekly} height={180} id="company" showAxis />
             </div>
 
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: theme.textMute }}>Teams</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-3" style={{ color: theme.textMid }}>Teams</p>
               {data.teams.length === 0 ? (
                 <p className="text-sm" style={{ color: theme.textMid }}>No teams yet.</p>
               ) : (

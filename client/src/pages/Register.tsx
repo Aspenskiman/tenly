@@ -49,7 +49,7 @@ export default function Register() {
                 value={name}
                 onChange={e => setName(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none"
-                style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}` }}
+                style={{ backgroundColor: theme.surface, border: `1px solid ${theme.edge}` }}
                 required
                 autoComplete="name"
                 autoFocus
@@ -63,7 +63,7 @@ export default function Register() {
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none"
-                style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}` }}
+                style={{ backgroundColor: theme.surface, border: `1px solid ${theme.edge}` }}
                 required
                 autoComplete="email"
               />
@@ -76,7 +76,7 @@ export default function Register() {
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none"
-                style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}` }}
+                style={{ backgroundColor: theme.surface, border: `1px solid ${theme.edge}` }}
                 required
                 minLength={8}
                 autoComplete="new-password"
