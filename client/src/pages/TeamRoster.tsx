@@ -8,6 +8,7 @@ import {
   Team, MemberWithTrend,
 } from '../api/teams';
 import { scoreColor, trendArrow, trendColor, formatDate } from '../lib/scores';
+import ScoreSparkline from '../components/ScoreSparkline';
 import { useAuth } from '../context/AuthContext';
 import { INCLUDED_MEMBERS, EXTRA_MEMBER_PRICE, extraMemberCost, formatTrialEnd } from '../lib/billing';
 
@@ -31,9 +32,14 @@ function MemberRow({ member, onLog, onArchive }: {
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-white truncate">{member.name}</p>
         <p className="text-xs text-ink-mute">
-          {lastDate ? `Last check-in ${formatDate(lastDate)}` : 'No check-ins yet'}
+          {lastDate ? (
+            <><span className="hidden sm:inline">Last check-in </span>{formatDate(lastDate)}</>
+          ) : 'No check-ins yet'}
         </p>
       </div>
+
+      {/* Last 4 scores, oldest to newest */}
+      {member.entries.length > 0 && <ScoreSparkline entries={member.entries} />}
 
       {/* Score + trend */}
       <div className="flex items-center gap-2 shrink-0">
