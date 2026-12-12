@@ -119,7 +119,10 @@ function AddMemberModal({ teamId, onClose, onAdded, onUpgradeRequired }: {
 
   return (
     <div className="fixed inset-0 bg-black/70 flex items-end sm:items-center justify-center z-50 p-4">
-      <div className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl w-full max-w-sm p-5 space-y-4">
+      <form
+        onSubmit={e => { e.preventDefault(); if (!isPending) handleAdd(); }}
+        className="bg-[#13132A] border border-[rgba(124,111,247,0.15)] rounded-2xl w-full max-w-sm p-5 space-y-4"
+      >
         <h3 className="text-base font-bold text-white">Add team member</h3>
         <div className="space-y-3">
           <input
@@ -133,20 +136,21 @@ function AddMemberModal({ teamId, onClose, onAdded, onUpgradeRequired }: {
         </div>
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={onClose}
             className="flex-1 py-2.5 text-sm border border-[rgba(124,111,247,0.2)] text-[rgba(180,180,255,0.5)] rounded-xl hover:border-zinc-500 transition"
           >
             Cancel
           </button>
           <button
-            onClick={handleAdd}
+            type="submit"
             disabled={!name.trim() || isPending}
             className="flex-1 py-2.5 text-sm bg-white text-black font-semibold rounded-xl disabled:opacity-40 hover:bg-zinc-200 transition"
           >
             {isPending ? 'Adding…' : 'Add member'}
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }
