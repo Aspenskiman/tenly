@@ -27,7 +27,7 @@
 | Team members | No access, ever | — |
 
 - The leader is the only license. A company buying for 5 leaders buys 5 licenses. **The leader owns the license**; `License.paid_by_company_id` records a company payer and the license reverts to the leader if the company leaves.
-- No team size cap. The roster shows a gentle, non-blocking note past 10 members.
+- No team size cap: a leader can add as many members as they pay for. With BILLING_ENABLED=true, member 6+ needs a paid $1.99/mo seat (server returns 402 SEAT_LIMIT; seatService.ts is the one place this is decided). During the free 90 days the first seat opens Stripe Checkout with a card but no charge until day 90. After day 90 with no live subscription, adding members and logging scores return 402 LICENSE_REQUIRED; viewing still works. Accounts with no License row are unlimited until scripts/backfill-licenses.ts runs. The roster also shows a gentle, non-blocking note past 10 members.
 - **Billing is OFF** (`BILLING_ENABLED=false`, `VITE_BILLING_ENABLED=false`). Every leader is in the 90-day free period, recorded in `License.trial_ends_at`. Existing leaders: 2026-11-11 → 2027-02-09. Billing (prompt 3) must be live before 2027-02-09.
 - Founder/comp accounts have `License.billing_exempt = true` and are excluded from billing and revenue.
 - The old Plan/Tier enums, `MEMBER_LIMITS`, PlanModal/UpgradeModal/SetupCompany and both Stripe checkout flows still exist in code but are unreachable behind the flag. They are retired, not a reference.

@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { AuthRequest } from '../types/index.js';
+import { getSeatStatus } from '../services/seatService.js';
 import { calculateTrend } from '../services/trendService.js';
 import { parseDays, sinceDays } from '../lib/query.js';
 
@@ -21,6 +22,13 @@ export async function logEntry(req: AuthRequest, res: Response): Promise<void> {
     const member = await findOwnedMember(memberId, req.user!.userId);
     if (!member || member.archived_at) {
       res.status(404).json({ error: 'Team member not found' });
+      return;
+    }
+
+    // After the free period, logging needs a live license (viewing never does).
+    const seats = await getSeatStatus(req.user!.userId);
+    if (!seats.canLogScores) {
+      res.status(402).json({ error: 'Your free 90 days have ended. Start your license to keep logging scores.', code: 'LICENSE_REQUIRED', seats });
       return;
     }
 

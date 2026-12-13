@@ -2,15 +2,23 @@ import { Router, Request, Response } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { requireBillingEnabled } from '../middleware/billingEnabled.js';
 import { checkoutLimiter } from '../middleware/rateLimiter.js';
-import { getPlanStatus, createCheckout } from '../controllers/billingController.js';
+import { getPlanStatus, getSeats, buySeats, startLicense, openPortal } from '../controllers/billingController.js';
 import { handleWebhook, isStripeConfigured } from '../services/stripeService.js';
 
 const router = Router();
 
 router.get('/plan', requireAuth, getPlanStatus);
 
-// Unreachable until BILLING_ENABLED=true (prompt 3 ships the new model).
-router.post('/checkout', requireBillingEnabled, checkoutLimiter, requireAuth, requireRole('manager', 'creator'), createCheckout);
+// The retired company-plan checkout (POST /checkout) is no longer routed.
+
+// Leader license + extra team-member seats. GET works with billing off
+// (reports no limit); paying and the billing portal exist only once
+// BILLING_ENABLED=true.
+const leader = [requireAuth, requireRole('manager', 'creator')] as const;
+router.get('/seats', ...leader, getSeats);
+router.post('/seats/checkout', requireBillingEnabled, checkoutLimiter, ...leader, buySeats);
+router.post('/license/checkout', requireBillingEnabled, checkoutLimiter, ...leader, startLicense);
+router.post('/portal', requireBillingEnabled, checkoutLimiter, ...leader, openPortal);
 
 router.post(
   '/webhook',
