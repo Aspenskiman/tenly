@@ -1,19 +1,10 @@
 import { Router } from 'express';
-import {
-  createPreAuthCheckout,
-  getSession,
-  handlePreAuthWebhook,
-} from '../controllers/stripeController.js';
-import { requireBillingEnabled } from '../middleware/billingEnabled.js';
-import { checkoutLimiter } from '../middleware/rateLimiter.js';
+import { handlePreAuthWebhook } from '../controllers/stripeController.js';
 
 const router = Router();
 
-// Pre-account checkout flow. Unreachable until BILLING_ENABLED=true; the
-// locked pricing model has no pre-auth checkout, so this is expected to be
-// removed rather than re-enabled.
-router.post('/create-checkout-session', requireBillingEnabled, checkoutLimiter, createPreAuthCheckout);
-router.get('/session/:sessionId', requireBillingEnabled, checkoutLimiter, getSession);
+// Retired: the pre-auth checkout and session lookup are no longer routed, so
+// turning BILLING_ENABLED on for extra-member seats can't reopen them.
 
 // Webhook — raw body (registered before express.json() in app.ts)
 router.post('/webhook', handlePreAuthWebhook);

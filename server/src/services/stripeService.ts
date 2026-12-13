@@ -3,6 +3,7 @@ import { Plan } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import type { PaidPlanKey } from '../lib/plans.js';
 import { stripeSecretKey } from '../lib/config.js';
+import { handleLicenseEvent } from './licenseBilling.js';
 
 
 // Lazy client: STRIPE_SECRET_KEY is optional while BILLING_ENABLED=false, so
@@ -96,6 +97,10 @@ export async function handleWebhook(payload: Buffer, signature: string) {
   } catch (err) {
     throw new Error(`Webhook signature verification failed: ${err}`);
   }
+
+  // Leader license + extra team-member seats (locked pricing). Everything
+  // else below is the retired company-plan flow.
+  if (await handleLicenseEvent(event)) return { received: true };
 
   if (
     event.type === 'checkout.session.completed' ||

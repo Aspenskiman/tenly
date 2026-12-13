@@ -56,6 +56,9 @@ model License {
   trial_started_at         DateTime           @default(now())
   trial_ends_at            DateTime
   included_members         Int                @default(5)
+  // Extra team members the leader has paid for (Stripe subscription item
+  // quantity, kept in sync by the webhook). 0 when there is no live subscription.
+  extra_members_paid       Int                @default(0)
   billing_exempt           Boolean            @default(false)
   current_period_end       DateTime?
   created_at               DateTime           @default(now())

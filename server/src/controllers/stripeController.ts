@@ -83,7 +83,8 @@ export async function handlePreAuthWebhook(req: Request, res: Response): Promise
     return;
   }
 
-  if (event.type === 'checkout.session.completed') {
+  // License checkouts are handled by /api/billing/webhook only.
+  if (event.type === 'checkout.session.completed' && event.data.object?.metadata?.kind !== 'tenly_license') {
     const sess = event.data.object as any;
     const email: string | undefined =
       sess.customer_details?.email ?? sess.customer_email;

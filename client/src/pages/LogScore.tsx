@@ -5,6 +5,7 @@ import Layout from '../components/Layout';
 import { getMyTeams, getTeamSummary, logEntry, getMemberEntries, MemberWithTrend } from '../api/teams';
 import { scoreColor, scoreTextColor, formatDate } from '../lib/scores';
 import { theme } from '../lib/theme';
+import { startLicense } from '../api/billing';
 
 const SUGGESTIONS: Record<number, string> = {
   1: "You're already showing up for them. Is there anything they need right now?",
@@ -217,6 +218,24 @@ export default function LogScore() {
         >
           {saved ? '✓ Logged' : logMutation.isPending ? 'Logging…' : score !== null ? `Log ${score}/10` : 'Select a score'}
         </button>
+
+        {/* Free period over and no license yet */}
+        {(logMutation.error as any)?.response?.status === 402 && (
+          <div className="bg-surface border border-line rounded-xl p-4 space-y-3">
+            <p className="text-sm text-white">{(logMutation.error as any).response.data?.error}</p>
+            <button
+              onClick={async () => {
+                try {
+                  const r = await startLicense('/log');
+                  if (r.kind === 'checkout') window.location.href = r.url;
+                } catch { /* the message above already explains */ }
+              }}
+              className="w-full py-2.5 text-sm bg-accent text-white font-semibold rounded-xl hover:bg-accent-hover transition"
+            >
+              Start license $5.99/mo
+            </button>
+          </div>
+        )}
 
         {/* Soft no-notes prompt */}
         {showNotePrompt && (

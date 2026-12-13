@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Layout from '../components/Layout';
 import UpgradeModal from '../components/UpgradeModal';
@@ -10,7 +10,85 @@ import {
 import { scoreColor, trendArrow, trendColor, formatDate } from '../lib/scores';
 import ScoreSparkline from '../components/ScoreSparkline';
 import { useAuth } from '../context/AuthContext';
-import { INCLUDED_MEMBERS, EXTRA_MEMBER_PRICE, extraMemberCost, formatTrialEnd } from '../lib/billing';
+import { INCLUDED_MEMBERS, EXTRA_MEMBER_PRICE, extraMemberCost, formatTrialEnd, dollars } from '../lib/billing';
+import { getSeats, buySeats, startLicense, openBillingPortal, SeatStatus } from '../api/billing';
+
+const PENDING_KEY = 'pendingMember';
+
+type Blocked = { code: 'SEAT_LIMIT' | 'LICENSE_REQUIRED'; message: string; seats: SeatStatus };
+
+/** Shown in place of the add form when the server says member N+1 needs payment. */
+function SeatPrompt({ blocked, onPaid, onCancel }: {
+  blocked: Blocked;
+  onPaid: () => void;
+  onCancel: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const s = blocked.seats;
+  const extra = dollars(s.extraMemberPriceCents);
+  const leader = dollars(s.leaderPriceCents);
+  const trialEnd = formatTrialEnd(s.trialEndsAt);
+  const needsLicense = blocked.code === 'LICENSE_REQUIRED';
+  const firstPayment = !s.hasSubscription;
+
+  async function pay() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = needsLicense ? await startLicense('/roster') : await buySeats(1, '/roster');
+      if (result.kind === 'checkout') {
+        window.location.href = result.url;
+        return;
+      }
+      onPaid();
+    } catch (err: any) {
+      setError(err?.response?.data?.error ?? 'Payment could not start. Please try again.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-white">{blocked.message}</p>
+      {needsLicense ? (
+        <p className="text-xs" style={{ color: '#ABA0D0' }}>
+          Your leader license is {leader}/mo and covers {s.includedMembers} team members. Each one past that is {extra}/mo.
+        </p>
+      ) : firstPayment && s.inFreePeriod ? (
+        <p className="text-xs" style={{ color: '#ABA0D0' }}>
+          You'll add a card now. Nothing is charged until your free period ends{trialEnd ? ` on ${trialEnd}` : ''}. Then it's {leader}/mo for your license plus {extra}/mo for this member.
+        </p>
+      ) : firstPayment ? (
+        <p className="text-xs" style={{ color: '#ABA0D0' }}>
+          That's {leader}/mo for your license plus {extra}/mo for this member, starting today.
+        </p>
+      ) : (
+        <p className="text-xs" style={{ color: '#ABA0D0' }}>
+          We'll add {extra}/mo to your card on file{s.inFreePeriod && trialEnd ? `, first charged ${trialEnd}` : ''}.
+        </p>
+      )}
+      {error && <p className="text-xs" style={{ color: '#F87171' }}>{error}</p>}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="flex-1 py-2.5 text-sm border border-edge text-ink-mid rounded-xl hover:border-accent-light transition"
+        >
+          Not now
+        </button>
+        <button
+          type="button"
+          onClick={pay}
+          disabled={busy}
+          className="flex-1 py-2.5 text-sm bg-accent text-white font-semibold rounded-xl disabled:opacity-40 hover:bg-accent-hover transition"
+        >
+          {busy ? 'Opening…' : needsLicense ? `Start license ${leader}/mo` : `Add a seat ${extra}/mo`}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function MemberRow({ member, onLog, onArchive }: {
   member: MemberWithTrend;
@@ -90,16 +168,18 @@ function MemberRow({ member, onLog, onArchive }: {
   );
 }
 
-function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, onUpgradeRequired }: {
+function AddMemberModal({ teamId, memberCount, billingExempt, seats, onClose, onAdded, onUpgradeRequired }: {
   teamId: string;
   memberCount: number;
   billingExempt: boolean;
+  seats: SeatStatus | undefined;
   onClose: () => void;
   onAdded: () => void;
   onUpgradeRequired: () => void;
 }) {
   const [name, setName] = useState('');
   const [isPending, setIsPending] = useState(false);
+  const [blocked, setBlocked] = useState<Blocked | null>(null);
   const qc = useQueryClient();
 
   async function handleAdd() {
@@ -108,12 +188,18 @@ function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, 
     try {
       await addMember(teamId, { name: name.trim() });
       qc.invalidateQueries({ queryKey: ['teams'] });
+      qc.invalidateQueries({ queryKey: ['seats'] });
       onAdded();
       onClose();
     } catch (err: any) {
       const status = err?.response?.status;
-      const errorCode = err?.response?.data?.error;
-      if (status === 403 || errorCode === 'UPGRADE_REQUIRED') {
+      const data = err?.response?.data;
+      const errorCode = data?.error;
+      if (status === 402 && (data?.code === 'SEAT_LIMIT' || data?.code === 'LICENSE_REQUIRED')) {
+        // Keep the name so we can add them once Stripe Checkout sends the leader back.
+        localStorage.setItem(PENDING_KEY, JSON.stringify({ teamId, name: name.trim() }));
+        setBlocked({ code: data.code, message: data.error, seats: data.seats });
+      } else if (status === 403 || errorCode === 'UPGRADE_REQUIRED') {
         // Save pending member so we can auto-add after upgrade
         localStorage.setItem('pendingMember', JSON.stringify({
           teamId,
@@ -134,6 +220,13 @@ function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, 
         className="bg-surface border border-line rounded-2xl w-full max-w-sm p-5 space-y-4"
       >
         <h3 className="text-base font-bold text-white">Add team member</h3>
+        {blocked ? (
+          <SeatPrompt
+            blocked={blocked}
+            onCancel={() => { localStorage.removeItem(PENDING_KEY); onClose(); }}
+            onPaid={() => { localStorage.removeItem(PENDING_KEY); setBlocked(null); handleAdd(); }}
+          />
+        ) : (<>
         <div className="space-y-3">
           <input
             value={name}
@@ -143,7 +236,7 @@ function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, 
             autoFocus
           />
           <p className="text-xs" style={{ color: '#ABA0D0' }}>Team members never get a login or an email. This is your record.</p>
-          {!billingExempt && memberCount >= INCLUDED_MEMBERS && (
+          {!billingExempt && !seats?.billingEnabled && memberCount >= INCLUDED_MEMBERS && (
             <p className="text-xs" style={{ color: '#FBBF24' }}>
               This will be member {memberCount + 1}. Your license includes {INCLUDED_MEMBERS}; each one past that is ${EXTRA_MEMBER_PRICE.toFixed(2)}/mo after your free period.
             </p>
@@ -165,6 +258,7 @@ function AddMemberModal({ teamId, memberCount, billingExempt, onClose, onAdded, 
             {isPending ? 'Adding…' : 'Add member'}
           </button>
         </div>
+        </>)}
       </form>
     </div>
   );
@@ -183,6 +277,61 @@ export default function TeamRoster() {
     queryKey: ['teams'],
     queryFn: getMyTeams,
   });
+
+  const { data: seats } = useQuery({ queryKey: ['seats'], queryFn: getSeats });
+
+  // Back from Stripe Checkout: ?billing=done or ?billing=canceled.
+  const [params, setParams] = useSearchParams();
+  const billingReturn = params.get('billing');
+  const [banner, setBanner] = useState<string | null>(null);
+  const handledReturn = useRef(false);
+  useEffect(() => {
+    if (!billingReturn || handledReturn.current) return;
+    handledReturn.current = true;
+    const next = new URLSearchParams(params);
+    next.delete('billing');
+    setParams(next, { replace: true });
+    if (billingReturn === 'canceled') {
+      localStorage.removeItem(PENDING_KEY);
+      setBanner('No payment was made.');
+      return;
+    }
+    setBanner('Thanks. Your payment details are saved.');
+    // Stripe tells our server by webhook, which can land a few seconds after the
+    // redirect. Retry the saved member a few times before giving up.
+    const pending = localStorage.getItem(PENDING_KEY);
+    let tries = 0;
+    async function addPending() {
+      qc.invalidateQueries({ queryKey: ['seats'] });
+      if (!pending) return;
+      const { teamId: t, name } = JSON.parse(pending) as { teamId: string; name: string };
+      try {
+        await addMember(t, { name });
+        localStorage.removeItem(PENDING_KEY);
+        setBanner(`Thanks. ${name} is on your team.`);
+        qc.invalidateQueries({ queryKey: ['teams'] });
+        qc.invalidateQueries({ queryKey: ['team-summary'] });
+        qc.invalidateQueries({ queryKey: ['seats'] });
+      } catch (err: any) {
+        if (err?.response?.status === 402 && ++tries < 6) {
+          setTimeout(addPending, 2000);
+        } else {
+          localStorage.removeItem(PENDING_KEY);
+          setBanner(`Payment saved, but ${name} wasn't added yet. Tap Add to try again.`);
+        }
+      }
+    }
+    addPending();
+  }, [billingReturn, params, setParams, qc]);
+
+  async function manageBilling() {
+    try {
+      const { url } = await openBillingPortal('/roster');
+      window.location.href = url;
+    } catch {
+      setBanner('Billing settings could not open. Please try again.');
+    }
+  }
 
   // Fetch summaries for all teams
   const teamId = teams?.[0]?.id;
@@ -223,16 +372,35 @@ export default function TeamRoster() {
   const team = teams[0];
   const members = summary?.members ?? [];
   const extraMembers = Math.max(0, members.length - INCLUDED_MEMBERS);
+  const billingOn = !!seats?.billingEnabled;
+  const capped = billingOn && seats!.allowedMembers !== null;
 
   return (
     <Layout>
       <div className="space-y-6">
+        {banner && (
+          <div className="flex items-start justify-between gap-3 bg-surface border border-line rounded-xl px-4 py-3">
+            <p className="text-sm text-white">{banner}</p>
+            <button onClick={() => setBanner(null)} className="text-ink-mute hover:text-white text-sm" aria-label="Dismiss">×</button>
+          </div>
+        )}
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-black text-white">{team.name}</h1>
             <p className="text-xs text-ink-mute mt-0.5">{members.length} member{members.length !== 1 ? 's' : ''}</p>
-            {!billingExempt && extraMembers > 0 && (
+            {capped && (
+              <p className="text-xs mt-1" style={{ color: '#ABA0D0' }}>
+                {seats!.activeMembers} of {seats!.allowedMembers} team members on your license.
+                {seats!.inFreePeriod && !seats!.hasSubscription && trialEnd ? ` Free until ${trialEnd}.` : ''}
+              </p>
+            )}
+            {billingOn && seats!.hasSubscription && (
+              <button onClick={manageBilling} className="text-xs mt-1 text-ink-mid underline hover:text-white">
+                Manage billing
+              </button>
+            )}
+            {!billingOn && !billingExempt && extraMembers > 0 && (
               <p className="text-xs mt-1" style={{ color: '#FBBF24' }}>
                 Your license includes {INCLUDED_MEMBERS} team members. Your {extraMembers} extra will be {extraMemberCost(extraMembers)}/mo
                 {trialEnd ? ` once your free period ends ${trialEnd}` : ' once your free period ends'}.
@@ -289,6 +457,7 @@ export default function TeamRoster() {
           teamId={addingToTeam}
           memberCount={members.length}
           billingExempt={billingExempt}
+          seats={seats}
           onClose={() => setAddingToTeam(null)}
           onAdded={() => qc.invalidateQueries({ queryKey: ['team-summary', teamId] })}
           onUpgradeRequired={() => setShowUpgrade(true)}
