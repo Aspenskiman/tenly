@@ -17,7 +17,11 @@ services:
     branch: feat/extra-member-billing
     rootDir: server
     buildCommand: npm ci --include=dev && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && node dist/index.js
+    # The migration history can't build a brand-new database from scratch
+    # (20260510000000_init_complete re-creates types from the first one), so
+    # this throwaway test database is synced straight from schema.prisma.
+    # Only ever points at tenly-test-db below. Never use this on the live DB.
+    startCommand: npx prisma db push --skip-generate --accept-data-loss && node dist/index.js
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
