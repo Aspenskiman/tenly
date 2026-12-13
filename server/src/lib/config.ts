@@ -34,4 +34,10 @@ export function assertBillingConfig(): void {
   if (isBillingEnabled() && !stripeSecretKey()) {
     throw new Error('BILLING_ENABLED=true but STRIPE_SECRET_KEY is not set. Set the key or turn billing off.');
   }
+  // Test copies set STRIPE_TEST_ONLY=true so a live key pasted by mistake
+  // can never charge a real card there.
+  const key = stripeSecretKey();
+  if (process.env.STRIPE_TEST_ONLY === 'true' && key && !/^(sk|rk)_test_/.test(key)) {
+    throw new Error('STRIPE_TEST_ONLY=true but STRIPE_SECRET_KEY is not a test key (sk_test_...). Refusing to start.');
+  }
 }

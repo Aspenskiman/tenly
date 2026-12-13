@@ -52,3 +52,21 @@ describe('STRIPE_SECRET_KEY optional while BILLING_ENABLED=false', () => {
     expect(res.status).toBe(503);
   });
 });
+
+describe('STRIPE_TEST_ONLY guard for test copies', () => {
+  afterEach(() => { delete process.env.STRIPE_TEST_ONLY; });
+
+  it('refuses to start with a live key', () => {
+    process.env.STRIPE_TEST_ONLY = 'true';
+    process.env.BILLING_ENABLED = 'true';
+    process.env.STRIPE_SECRET_KEY = 'sk_live_abc';
+    expect(() => assertBillingConfig()).toThrow(/not a test key/);
+  });
+
+  it('starts with a test key', () => {
+    process.env.STRIPE_TEST_ONLY = 'true';
+    process.env.BILLING_ENABLED = 'true';
+    process.env.STRIPE_SECRET_KEY = 'sk_test_abc';
+    expect(() => assertBillingConfig()).not.toThrow();
+  });
+});
