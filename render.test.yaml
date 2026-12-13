@@ -1,0 +1,48 @@
+# Free test copy of Tenly for trying Stripe billing with test cards.
+# Separate service and database; never touches the live app or live data.
+# The server refuses to start with a live Stripe key (STRIPE_TEST_ONLY).
+databases:
+  - name: tenly-test-db
+    plan: free
+    region: oregon
+    postgresMajorVersion: "18"
+
+services:
+  - type: web
+    name: tenly-test
+    runtime: node
+    plan: free
+    region: oregon
+    repo: https://github.com/Aspenskiman/tenly
+    branch: feat/extra-member-billing
+    rootDir: server
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && node dist/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tenly-test-db
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: BILLING_ENABLED
+        value: "true"
+      - key: STRIPE_TEST_ONLY
+        value: "true"
+      - key: CLIENT_URL
+        value: https://tenly-git-feat-extra-member-billing-bcrimmel10-4882s-projects.vercel.app
+      - key: CORS_ORIGINS
+        value: https://tenly-git-feat-extra-member-billing-bcrimmel10-4882s-projects.vercel.app
+      - key: EMAIL_TRANSPORT
+        value: log
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
