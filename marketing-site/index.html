@@ -18,6 +18,18 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;padding:18px 52px;display:fl
 .btn-p:hover{background:var(--acch);box-shadow:0 0 48px rgba(123,71,240,.4);transform:translateY(-2px)}
 .btn-g{background:transparent;color:#C9B6FF;border:1.5px solid var(--edge);padding:15px 30px;font-size:14px;border-radius:100px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
 .reveal{opacity:1;transform:translateY(0)}
+#watch{scroll-margin-top:72px}
+@media (max-width:760px){
+  nav{padding:12px 16px}
+  .nav-r{gap:0}
+  .nav-r a{display:none}
+  .nav-btn{padding:9px 16px;font-size:12px;white-space:nowrap}
+  #hero{grid-template-columns:1fr !important;min-height:0 !important}
+  #hero>div:first-child{height:62vw;min-height:240px;margin-top:56px}
+  #hero>div:nth-child(2){padding:28px 20px 56px !important}
+  #hero>div:nth-child(2) div{flex-wrap:wrap}
+  #hero .btn-p,#hero .btn-g{white-space:nowrap}
+}
 
 
 
