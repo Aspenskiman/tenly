@@ -145,7 +145,7 @@ Full template: `.env.example`.
 - **Deploy branch: `main`.** `master` is retired (kept until after launch, then deleted). Never push to both.
 - Backend → Render service `tenly-api`, root `server/`. Build `npm ci --include=dev && npx prisma generate && npm run build`; pre-deploy `npx prisma migrate deploy`; start `node dist/index.js`; health `/health` (checks the DB; 503 when it can't).
 - Frontend → Vercel, root `client/`, build `npm run build`, output `dist/`.
-- Live URLs (verified 2026-11-11): app **https://tenly-five.vercel.app** (serves /register; `tenly-xi.vercel.app` is dead, `app.tenly.us` does not resolve yet), API `https://tenly.onrender.com`, marketing `https://www.tenly.us` (Netlify, manual upload). Marketing CTAs point at the live app signup; switch them to `app.tenly.us/register` when that DNS exists.
+- Live URLs (2026-12-20): app **https://app.tenly.us** (Vercel project `tenly`; `tenly-five.vercel.app` still serves it too), API `https://tenly.onrender.com` (CORS_ORIGINS lists both app addresses; CLIENT_URL is app.tenly.us), marketing `https://www.tenly.us` (Vercel project `tenly-marketing-site`, root `marketing-site/`, autodeploys main; DNS for tenly.us is in Netlify). Marketing CTAs point at `app.tenly.us/register`.
 
 ## Brand / vocabulary
 

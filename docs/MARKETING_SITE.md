@@ -12,8 +12,8 @@ Rules this page must keep (locked 2026-11-11):
   Company Dashboard $1.99 per member on linked teams; 3 company logins included, $2.99 each extra.
 - "leader", never "manager". No zone labels (Drifting, Thriving, …). Never "anonymized".
 - "Team member names are never shared with company leadership."
-- Every CTA → the live app signup URL (currently https://tenly-five.vercel.app/register;
-  change to https://app.tenly.us/register when that DNS is live).
+- Every CTA → the live app signup URL, https://app.tenly.us/register
+  (https://tenly-five.vercel.app still works as a second address).
 - No testimonials unless the quotes are confirmed real.
 
 Verify after upload:

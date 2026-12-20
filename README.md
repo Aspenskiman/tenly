@@ -6,7 +6,7 @@
 
 | Service | URL |
 |---------|-----|
-| **Frontend** | https://tenly-five.vercel.app |
+| **Frontend** | https://app.tenly.us |
 | **Backend API** | https://tenly.onrender.com |
 
 **Demo credentials** (seed data included):
