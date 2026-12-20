@@ -12,6 +12,8 @@ function canMail(email: string): boolean {
   return !NO_MAIL_DOMAINS.includes(domain);
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export async function runWeeklyDigest() {
   console.log('[Scheduler] Running weekly digest...');
 
@@ -25,7 +27,8 @@ export async function runWeeklyDigest() {
             include: {
               entries: {
                 where: {
-                  interaction_date: { gte: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000) },
+                  // Trends compare the last 14 days with the 14 before, so load 28.
+                  interaction_date: { gte: new Date(Date.now() - 28 * DAY_MS) },
                 },
               },
             },
@@ -41,7 +44,10 @@ export async function runWeeklyDigest() {
     if (!canMail(manager.email)) continue;
     for (const team of manager.teams) {
       if (team.members.length === 0) continue;
-      const allScores = team.members.flatMap((m) => m.entries.map((e) => e.score));
+      const since = Date.now() - 14 * DAY_MS;
+      const allScores = team.members.flatMap((m) =>
+        m.entries.filter((e) => new Date(e.interaction_date).getTime() >= since).map((e) => e.score),
+      );
       const teamAvg =
         allScores.length > 0 ? allScores.reduce((s, v) => s + v, 0) / allScores.length : null;
 
