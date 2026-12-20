@@ -27,6 +27,8 @@ services:
         value: "false"
       - key: EMAIL_TRANSPORT
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
