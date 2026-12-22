@@ -115,8 +115,8 @@ client/src/
   components/                 Navbar (free-period badge → PricingModal), PricingModal, ErrorBoundary, PlanModal/UpgradeModal (retired)
   pages/                      CompanyDashboard, TeamDashboard, TeamRoster, LogScore, MemberDashboard (leader's view), WeeklyDigest,
                               CreatorDashboard, Login, Register, InviteAccept, SetupCompany/BillingSuccess (retired)
-marketing-site/               www.tenly.us — index.html + 7 PNGs, no build step. Deployed by MANUAL drag-and-drop to
-                              Netlify (not connected to the repo; P1). Pushing never updates the live site. See its README.
+marketing-site/               www.tenly.us — index.html + images + video, no build step. Vercel project
+                              `tenly-marketing-site` autodeploys it from main. Vercel Web Analytics is on (Hobby, free).
 ```
 
 ## Dev commands
